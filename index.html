@@ -120,6 +120,16 @@
         padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border);
         background: var(--surface-2); color: var(--text); font-size: .85rem;
       }
+      .severity-filter-group {
+        display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap;
+      }
+      .sev-filter-btn {
+        padding: 6px 11px; border-radius: 999px; font-size: .78rem; font-weight: 800; cursor: pointer;
+        border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      }
+      .sev-filter-btn.active { background: var(--brand); color: #fff; border-color: var(--brand); }
+      .sev-filter-btn.critical-btn.active { background: #dc2626; color: #fff; border-color: #991b1b; }
+      .sev-filter-btn.non-critical-btn.active { background: #334155; color: #fff; border-color: #1e293b; }
 
       .btn { border: 0; border-radius: 10px; padding: 9px 14px; cursor: pointer; font-size: .88rem; background: var(--brand); color: #fff; font-weight: 600; }
       .btn:hover { background: var(--brand-dark); }
@@ -134,6 +144,31 @@
       .card.status-new { border-right: 4px solid #2563eb; }
       .card.status-follow { border-right: 4px solid #d97706; }
       .card.status-closed { border-right: 4px solid #16a34a; }
+
+      @keyframes criticalPulse {
+        0%, 100% { box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.35), 0 12px 28px rgba(185, 28, 28, 0.24); }
+        50% { box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.55), 0 14px 34px rgba(185, 28, 28, 0.36); }
+      }
+      .card.severity-critical {
+        border: 2px solid #dc2626 !important;
+        border-right: 6px solid #b91c1c !important;
+        background: linear-gradient(180deg, rgba(254, 226, 226, 0.42), var(--surface) 45%);
+        animation: criticalPulse 2.4s ease-in-out infinite;
+      }
+      body.dark .card.severity-critical {
+        background: linear-gradient(180deg, rgba(185, 28, 28, 0.24), var(--surface) 50%);
+      }
+      .severity-badge {
+        display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+        font-size: .74rem; font-weight: 900; letter-spacing: .2px;
+      }
+      .severity-badge.critical {
+        background: #dc2626; color: #ffffff; border: 1px solid #991b1b;
+        box-shadow: 0 4px 12px rgba(220, 38, 38, 0.32);
+      }
+      .severity-badge.non-critical {
+        background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+      }
 
       .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
       .pill { font-size: .78rem; padding: 3px 9px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); font-weight: 700; }
@@ -198,6 +233,7 @@
       .kpi small { color: var(--muted); font-size: .75rem; display: block; margin-top: 4px; }
 
       .reports-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+      .reports-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 14px; }
       .section-title { margin: 18px 0 10px; font-size: 1.02rem; font-weight: 800; color: var(--brand-dark); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
       body.dark .section-title { color: #fca5a5; }
 
@@ -211,6 +247,35 @@
       .pct-box { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; }
       .total-row td { background: var(--brand-soft); font-weight: 800; color: var(--brand-dark); }
       body.dark .total-row td { color: #fecaca; }
+
+      .kpi-matrix-wrap { max-height: 72vh; overflow: auto; }
+      table.kpi-matrix { width: max-content; min-width: 100%; border-collapse: collapse; font-size: .76rem; }
+      table.kpi-matrix th, table.kpi-matrix td { border: 1px solid #cbd5e1; padding: 6px 7px; text-align: center; white-space: nowrap; }
+      table.kpi-matrix thead th.kpi-navy { background: #102a4c; color: #fff; font-weight: 800; }
+      table.kpi-matrix thead th.kpi-title { background: #102a4c; color: #38bdf8; font-size: 1.05rem; font-weight: 900; }
+      table.kpi-matrix thead th.kpi-sub { background: #1f4068; color: #e2e8f0; font-size: .7rem; }
+      table.kpi-matrix thead th.kpi-sub-comp { background: #0f766e; color: #f0fdfa; font-size: .7rem; }
+      table.kpi-matrix tbody td.kpi-store { background: #1f4068; color: #fff; font-weight: 700; position: sticky; right: 0; z-index: 2; }
+      table.kpi-matrix tbody td.kpi-zero { color: var(--muted); }
+      table.kpi-matrix tbody td.kpi-hit { background: rgba(185, 28, 28, 0.14); color: var(--brand-dark); font-weight: 800; }
+      body.dark table.kpi-matrix tbody td.kpi-hit { background: rgba(220, 38, 38, 0.30); color: #fecaca; }
+
+      table.kpi-matrix tbody td.kpi-comp-col { background: #ecfdf5; color: #065f46; font-weight: 700; }
+      table.kpi-matrix tbody td.kpi-comp-col.kpi-comp-hit { background: #a7f3d0; color: #064e3b; font-weight: 900; }
+      table.kpi-matrix tfoot td.kpi-comp-foot { background: #6ee7b7; color: #064e3b; font-weight: 900; }
+      body.dark table.kpi-matrix tbody td.kpi-comp-col { background: rgba(16, 185, 129, 0.16); color: #a7f3d0; }
+      body.dark table.kpi-matrix tbody td.kpi-comp-col.kpi-comp-hit { background: rgba(16, 185, 129, 0.34); color: #ecfdf5; }
+      body.dark table.kpi-matrix tfoot td.kpi-comp-foot { background: #047857; color: #ecfdf5; }
+
+      table.kpi-matrix tfoot td { background: #e2e8f0; color: #0f172a; font-weight: 900; position: sticky; bottom: 0; z-index: 2; }
+
+      .kpi-legend {
+        display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+        background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+        padding: 10px 14px; margin-bottom: 14px; font-size: .8rem;
+      }
+      .legend-chip { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+      .legend-swatch { width: 16px; height: 16px; border-radius: 4px; border: 1px solid rgba(0,0,0,.15); display: inline-block; }
 
       .heat-1 { background: rgba(254, 226, 226, 0.7); color: #991b1b; font-weight: 700; }
       .heat-2 { background: rgba(252, 165, 165, 0.75); color: #7f1d1d; font-weight: 800; }
@@ -243,10 +308,13 @@
       .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
       .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 
+      @media (max-width: 1100px) {
+        .reports-grid-3 { grid-template-columns: 1fr; }
+      }
       @media (max-width: 860px) {
         .layout { grid-template-columns: 1fr; }
         .sidebar { border-left: 0; border-bottom: 1px solid var(--border); }
-        .grid-2, .grid-3, .reports-grid, .exec-grid, .feedback-share-box { grid-template-columns: 1fr; }
+        .grid-2, .grid-3, .reports-grid, .reports-grid-3, .exec-grid, .feedback-share-box { grid-template-columns: 1fr; }
         .alert-banner { right: 92px; font-size: .78rem; }
       }
     </style>
@@ -298,9 +366,9 @@
         <div class="login-brand-en">arabiata</div>
         <div class="login-brand-ar">أرابياتا</div>
         <p style="margin:6px 0 20px;color:#6b4c52;font-size:.9rem;">تسجيل الدخول لنظام الشكاوى ويومية الأوردرات</p>
-        <div class="field"><label>اسم المستخدم أو البريد الإلكتروني</label><input type="text" id="loginEmail" value="admin@arabiata.local" autocomplete="username" required /></div>
-        <div class="field"><label>كلمة المرور</label><input type="password" id="loginPass" value="191990" required /></div>
-        <button class="btn" id="loginBtn" style="width:100%;padding:12px;font-size:.95rem;border-radius:12px;" type="button" onclick="arabiataForceLogin(event)">دخول للوحة التحكم</button>
+        <div class="field"><label>اسم المستخدم أو البريد الإلكتروني</label><input type="text" id="loginEmail" value="admin" autocomplete="username" required /></div>
+        <div class="field"><label>كلمة المرور</label><input type="password" id="loginPass" value="191990" autocomplete="current-password" required /></div>
+        <button class="btn" id="loginBtn" style="width:100%;padding:12px;font-size:.95rem;border-radius:12px;" type="submit">دخول للوحة التحكم</button>
         <button type="button" class="btn secondary" id="openCustomerPortalFromLogin" style="width:100%;margin-top:10px;font-size:.85rem;">فتح صفحة رأي العميل (رابط / باركود)</button>
       </form>
     </section>
@@ -323,6 +391,7 @@
         <button class="nav-btn" data-view="archive">الأرشيف المحلي</button>
         <button class="nav-btn" data-view="deleted">الشكاوى المحذوفة</button>
         <button class="nav-btn" data-view="reports">تقارير الكفاءة</button>
+        <button class="nav-btn" data-view="kpi">Complains KPI</button>
         <button class="nav-btn" data-view="exec">الإدارة العليا</button>
 
         <div style="margin-top:auto;"><button class="btn danger" style="width:100%;" id="logoutBtn">قفل / تسجيل الخروج</button></div>
@@ -348,9 +417,19 @@
         <section id="view-live" class="cards">
           <div class="live-date-bar">
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-              <label>يوم البث المباشر: <input type="date" id="liveDateInput" /></label>
+              <label id="liveSingleDateWrap">يوم البث المباشر: <input type="date" id="liveDateInput" /></label>
+              <span id="liveRangeWrap" class="hidden" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <label>من: <input type="date" id="liveFromInput" /></label>
+                <label>إلى: <input type="date" id="liveToInput" /></label>
+              </span>
               <button type="button" class="btn secondary" id="liveTodayBtn" style="padding:6px 11px;font-size:.8rem;">اليوم</button>
+              <button type="button" class="btn secondary" id="liveRangeBtn" style="padding:6px 11px;font-size:.8rem;">فترة محددة</button>
               <button type="button" class="btn secondary" id="liveAllDaysBtn" style="padding:6px 11px;font-size:.8rem;">الكل</button>
+              <div class="severity-filter-group" role="group" aria-label="فلترة حسب Severity">
+                <button type="button" class="sev-filter-btn active" data-severity="all" id="sevFilterAll">الكل</button>
+                <button type="button" class="sev-filter-btn critical-btn" data-severity="Critical" id="sevFilterCritical">● Critical</button>
+                <button type="button" class="sev-filter-btn non-critical-btn" data-severity="Non-Critical" id="sevFilterNonCritical">Non-Critical</button>
+              </div>
             </div>
             <span class="pill" id="liveDateSummary">اليوم فقط</span>
           </div>
@@ -425,7 +504,7 @@
         <section id="view-archive" class="hidden">
           <div class="table-wrap">
             <table>
-              <thead><tr><th>التاريخ</th><th>الوقت</th><th>العميل</th><th>الهاتف</th><th>الفرع</th><th>الأوردر</th><th>التصنيف</th><th>الحالة</th><th>الملاحظات</th><th>واتساب</th></tr></thead>
+              <thead><tr><th>التاريخ</th><th>الوقت</th><th>العميل</th><th>الهاتف</th><th>الفرع</th><th>الأوردر</th><th>التصنيف</th><th>الخطورة</th><th>الحالة</th><th>الملاحظات</th><th>واتساب</th></tr></thead>
               <tbody id="archiveBody"></tbody>
             </table>
           </div>
@@ -437,7 +516,7 @@
               <thead>
                 <tr>
                   <th>التاريخ</th><th>الوقت</th><th>العميل</th><th>الهاتف</th><th>الفرع</th>
-                  <th>الأوردر</th><th>التصنيف</th><th>الحالة</th><th>الملاحظات</th><th>إجراءات</th>
+                  <th>الأوردر</th><th>التصنيف</th><th>الخطورة</th><th>الحالة</th><th>الملاحظات</th><th>إجراءات</th>
                 </tr>
               </thead>
               <tbody id="deletedBody"></tbody>
@@ -467,6 +546,47 @@
           </div>
           <div class="section-title"><span>ترتيب شكاوى الموظفين (Agent Complaints Ranking)</span></div>
           <div class="table-wrap"><table id="agentRankTable" style="min-width:100%;"></table></div>
+        </section>
+
+        <section id="view-kpi" class="hidden">
+          <div class="date-bar" style="justify-content:space-between;">
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+              <label>من: <input type="date" id="kpiFromDate" /></label>
+              <label>إلى: <input type="date" id="kpiToDate" /></label>
+              <button type="button" class="btn secondary" id="kpiMonthBtn" style="padding:6px 11px;font-size:.8rem;">الشهر الحالي</button>
+              <button type="button" class="btn secondary" id="kpiAllBtn" style="padding:6px 11px;font-size:.8rem;">كل البيانات</button>
+              <span class="range-note" id="kpiPeriodSummary"></span>
+            </div>
+            <button type="button" class="btn ok" id="exportKpiCsvBtn">تصدير Complains KPI CSV</button>
+          </div>
+
+          <div class="kpi-legend">
+            <span class="legend-chip"><span class="legend-swatch" style="background:#ecfdf5;border-color:#0f766e;"></span> عمود .Comp % (نسبة من توتال الشكاوى)</span>
+            <span class="legend-chip"><span class="legend-swatch" style="background:#a7f3d0;border-color:#047857;"></span> .Comp % عند وجود شكاوى</span>
+            <span class="legend-chip"><span class="legend-swatch" style="background:rgba(185,28,28,.14);border-color:#b91c1c;"></span> عدد شكاوى أكبر من 0</span>
+          </div>
+
+          <div class="kpis" id="kpiTopSummary"></div>
+
+          <div class="table-wrap kpi-matrix-wrap">
+            <table class="kpi-matrix" id="complaintsKpiTable"></table>
+          </div>
+
+          <div class="section-title"><span>مؤشرات النسب التفصيلية (شرطات التوزيع)</span></div>
+          <div class="reports-grid-3" style="margin-top:0;">
+            <div class="card">
+              <h3 style="margin:0 0 10px;">نسبة كل فرع من توتال الشكاوى</h3>
+              <div id="kpiBranchShareBars"></div>
+            </div>
+            <div class="card">
+              <h3 style="margin:0 0 10px;">نسبة كل نوع شكوى من إجمالي الشكاوى</h3>
+              <div id="kpiCategoryShareBars"></div>
+            </div>
+            <div class="card">
+              <h3 style="margin:0 0 10px;">نسبة الشكاوى من توتال الأوردرات</h3>
+              <div id="kpiOrdersShareBars"></div>
+            </div>
+          </div>
         </section>
 
         <section id="view-exec" class="hidden">
@@ -538,6 +658,7 @@
             </div>
           </div>
           <div class="field"><label>نوع الشكوى *</label><select id="fCategory"></select></div>
+          <div class="field"><label>Severity *</label><select id="fSeverity"><option value="Non-Critical" selected>Non-Critical</option><option value="Critical">Critical</option></select></div>
           <div class="field"><label>الحالة *</label><select id="fStatus"><option>جديد</option><option>قيد المتابعة</option><option>مغلقة</option></select></div>
           <div class="field"><label>تاريخ الطلب</label><input type="date" id="fOrderDate" /></div>
           <div class="field"><label>وقت الطلب</label><input type="time" id="fOrderTime" /></div>
@@ -626,6 +747,7 @@
               <label><input type="checkbox" class="nu-view" value="archive" checked /> الأرشيف</label>
               <label><input type="checkbox" class="nu-view" value="deleted" /> المحذوفة</label>
               <label><input type="checkbox" class="nu-view" value="reports" /> التقارير</label>
+              <label><input type="checkbox" class="nu-view" value="kpi" checked /> Complains KPI</label>
               <label><input type="checkbox" class="nu-view" value="exec" /> الإدارة العليا</label>
             </div>
             <div style="font-size:.82rem;font-weight:700;margin:6px 0 4px;">الصلاحيات والإجراءات:</div>
@@ -673,6 +795,7 @@
           <label><input type="checkbox" class="eu-view" value="archive" /> الأرشيف</label>
           <label><input type="checkbox" class="eu-view" value="deleted" /> المحذوفة</label>
           <label><input type="checkbox" class="eu-view" value="reports" /> التقارير</label>
+          <label><input type="checkbox" class="eu-view" value="kpi" /> Complains KPI</label>
           <label><input type="checkbox" class="eu-view" value="exec" /> الإدارة العليا</label>
         </div>
         <div style="font-size:.84rem;font-weight:700;margin:8px 0 4px;">الصلاحيات والإجراءات:</div>
@@ -694,6 +817,7 @@
     <div id="branchToastStack" class="toast-stack" aria-live="polite"></div>
 
     <script>
+      const ALL_VIEWS = ['live', 'feedback', 'daily', 'archive', 'deleted', 'reports', 'kpi', 'exec'];
       const BRANCHES = [
         'الكوربه', 'روكسى', 'السابع', 'الرحاب', 'العبور', 'التجمع الخامس', 'الدقى', 'الشيراتون',
         'مدينتى', 'مجمع البنوك', 'مفيدا', 'الجامعه الالمانيه', 'الجامعه الصينيه مصر الجديده',
@@ -703,6 +827,19 @@
       const COMPLAINT_CATEGORIES = [
         'تأخير', 'جوده', 'سوء تعبئه', 'جسم غريب', 'خطأ تشغيل', 'خطأ دليفرى',
         'ناقص تشغيل', 'ناقص دليفرى', 'بارد', 'مندوب', 'عميل مدعى', 'اسعار', 'غير ذلك'
+      ];
+      const KPI_COLUMNS = [
+        { key: 'تأخير', label: 'Late' },
+        { key: 'جوده', label: 'Quality' },
+        { key: 'سوء تعبئه', label: 'Bad Packaging' },
+        { key: 'جسم غريب', label: 'Forging Object' },
+        { key: 'خطأ تشغيل', label: 'Wrong Order OP' },
+        { key: 'خطأ دليفرى', label: 'Wrong Order HD' },
+        { key: 'مندوب', label: 'Driver Aggressive' },
+        { key: 'ناقص تشغيل', label: 'Missing OP' },
+        { key: 'ناقص دليفرى', label: 'Missing HD' },
+        { key: 'بارد', label: 'Cold' },
+        { key: 'اسعار', label: 'Value' }
       ];
       const FONT_STACKS = {
         system: 'system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif',
@@ -722,7 +859,8 @@
 
       const normalizeUsername = (val) => String(val || '').trim().replace(/^@+/, '').toLowerCase();
       const normalizeBranchName = (val) => String(val || '').replace(/^فرع\s+/u, '').trim();
-      const defaultUsers = [{ id: 1, name: 'المدير العام', email: 'admin@arabiata.local', pass: '191990', branchScope: 'all', role: 'admin', views: ['live', 'feedback', 'daily', 'archive', 'deleted', 'reports', 'exec'], perms: { create: true, edit: true, delete: true, export: true, settings: true, receive: true } }];
+      const normalizeSeverity = (val) => String(val || '').trim().toLowerCase() === 'critical' ? 'Critical' : 'Non-Critical';
+      const defaultUsers = [{ id: 1, name: 'المدير العام', email: 'admin', pass: '191990', branchScope: 'all', role: 'admin', views: [...ALL_VIEWS], perms: { create: true, edit: true, delete: true, export: true, settings: true, receive: true } }];
 
       let users = [], currentUser = null;
       function saveUsers() { try { localStorage.setItem(USERS_KEY, JSON.stringify(users)); broadcastSync('users'); } catch (e) {} }
@@ -735,6 +873,7 @@
         return { pillClass: 'pill-new', cardClass: 'status-new' };
       };
       const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+      const monthStartStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; };
       const nowTimeStr = () => new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
       function mountLogos() {
@@ -756,9 +895,9 @@
       function safeParse(key, fallback) { try { const raw = localStorage.getItem(key); return raw ? (JSON.parse(raw) ?? fallback) : fallback; } catch { return fallback; } }
 
       const defaultItems = [
-        { id: 1, date: '2026-12-24', time: '02:15:00 م', branch: 'روكسى', orderType: 'HD', customer: 'أحمد علي', phone: '01019680383', category: 'ناقص دليفرى', status: 'جديد', action: 'تواصل مع الفرع', notifiedPerson: '', notes: 'ناقص صنف في الأوردر', image: '' },
-        { id: 2, date: '2026-12-24', time: '03:40:00 م', branch: 'العبور', orderType: 'HD', customer: 'كريم حسن', phone: '01141797861', category: 'تأخير', status: 'قيد المتابعة', action: 'متابعة الطيار', notifiedPerson: '', notes: 'تأخير 45 دقيقة', image: '' },
-        { id: 3, date: '2026-12-24', time: '05:05:00 م', branch: 'مدينتى', orderType: 'HD', customer: 'رامي محمد', phone: '01112615732', category: 'خطأ دليفرى', status: 'مغلقة', action: 'تم الاستبدال', notifiedPerson: '', notes: 'استلام صنف مختلف', image: '' }
+        { id: 1, date: '2026-12-24', time: '02:15:00 م', branch: 'روكسى', orderType: 'HD', customer: 'أحمد علي', phone: '01019680383', category: 'ناقص دليفرى', severity: 'Non-Critical', status: 'جديد', action: 'تواصل مع الفرع', notifiedPerson: '', notes: 'ناقص صنف في الأوردر', image: '' },
+        { id: 2, date: '2026-12-24', time: '03:40:00 م', branch: 'العبور', orderType: 'HD', customer: 'كريم حسن', phone: '01141797861', category: 'تأخير', severity: 'Non-Critical', status: 'قيد المتابعة', action: 'متابعة الطيار', notifiedPerson: '', notes: 'تأخير 45 دقيقة', image: '' },
+        { id: 3, date: '2026-12-24', time: '05:05:00 م', branch: 'مدينتى', orderType: 'HD', customer: 'رامي محمد', phone: '01112615732', category: 'خطأ دليفرى', severity: 'Non-Critical', status: 'مغلقة', action: 'تم الاستبدال', notifiedPerson: '', notes: 'استلام صنف مختلف', image: '' }
       ];
 
       function createEmptyAgents() { return Array.from({ length: AGENT_ROWS_COUNT }, (_, i) => ({ name: i === 0 ? 'محمود حمدي' : '', attitude: 0, wrong: 0, missing: 0, address: 0 })); }
@@ -783,7 +922,9 @@
       }
 
       let state = safeParse(STORAGE_KEY, defaultItems); if (!Array.isArray(state)) state = defaultItems;
+      state = state.map(x => ({ ...x, severity: normalizeSeverity(x?.severity) }));
       let deletedState = safeParse(DELETED_KEY, []); if (!Array.isArray(deletedState)) deletedState = [];
+      deletedState = deletedState.map(x => ({ ...x, severity: normalizeSeverity(x?.severity) }));
       let feedbackState = safeParse(FEEDBACK_KEY, []); if (!Array.isArray(feedbackState)) feedbackState = [];
       let settings = safeParse(SETTINGS_KEY, { waNumbers: {}, fontStyle: 'system', editWindowHours: 5 });
       if (!settings || typeof settings !== 'object') settings = { waNumbers: {}, fontStyle: 'system', editWindowHours: 5 };
@@ -794,8 +935,12 @@
       let dailyByDate = safeParse(DAILY_BY_DATE_KEY, null);
       if (!dailyByDate || typeof dailyByDate !== 'object') { dailyByDate = {}; const legacy = safeParse(LEGACY_DAILY_KEY, null); if (legacy) dailyByDate[todayStr()] = normalizeDayRecord(legacy); }
       users = safeParse(USERS_KEY, defaultUsers); if (!Array.isArray(users) || !users.length) users = defaultUsers;
+      users = users.map(u => (u && u.role === 'admin' && normalizeUsername(u.email) === 'admin@arabiata.local') ? { ...u, email: 'admin' } : u);
+      saveUsers();
       let currentView = 'live', dailyMode = 'single', selectedDate = todayStr(), rangeFrom = todayStr(), rangeTo = todayStr();
-      let liveFilterDate = todayStr(), liveShowAllDays = false;
+      let liveFilterMode = 'day', liveSeverityFilter = 'all';
+      let liveFilterDate = todayStr(), liveRangeFrom = todayStr(), liveRangeTo = todayStr();
+      let kpiFrom = monthStartStr(), kpiTo = todayStr(), kpiAllMode = false;
       let currentModalImage = '', showAllCustomerHistory = false, latestPreviousCustomerName = '';
 
       const normalizePhoneDigits = (raw) => {
@@ -810,7 +955,7 @@
         const targetPhone = normalizePhoneDigits(item?.phone || '');
         if (targetPhone.length < 7) return 0;
         const currentMatches = state.filter(x => x.id !== item.id && normalizePhoneDigits(x.phone) === targetPhone).length;
-        const deletedMatches = deletedState.filter(x => normalizePhoneDigits(x.phone) === targetPhone).length;
+        const deletedMatches = deletedState.filter(x => x.id !== item.id && normalizePhoneDigits(x.phone) === targetPhone).length;
         return currentMatches + deletedMatches;
       }
 
@@ -918,9 +1063,11 @@
       }
 
       function ensureDay(dateKey) { if (!dailyByDate[dateKey]) dailyByDate[dateKey] = createEmptyDayRecord(); else dailyByDate[dateKey] = normalizeDayRecord(dailyByDate[dateKey]); return dailyByDate[dateKey]; }
-      function getAggregatedDaily(fromKey, toKey) {
-        const result = createEmptyDayRecord(), start = fromKey <= toKey ? fromKey : toKey, end = fromKey <= toKey ? toKey : fromKey;
-        const dates = Object.keys(dailyByDate).filter(d => d >= start && d <= end);
+      function getAggregatedDaily(fromKey, toKey, allDates = false) {
+        const result = createEmptyDayRecord();
+        const start = fromKey <= toKey ? fromKey : toKey;
+        const end = fromKey <= toKey ? toKey : fromKey;
+        const dates = Object.keys(dailyByDate).filter(d => allDates ? true : (d >= start && d <= end));
         let gosSum = 0, gosCount = 0;
         dates.forEach(d => {
           const rec = normalizeDayRecord(dailyByDate[d]);
@@ -939,8 +1086,8 @@
       function broadcastSync(reason = 'updated') { try { localStorage.setItem('arabiata_last_sync_v1', JSON.stringify({ reason, ts: Date.now() })); syncChannel?.postMessage({ reason, ts: Date.now() }); } catch (e) {} }
 
       function reloadFromStorageAndRender() {
-        const nextState = safeParse(STORAGE_KEY, state); if (Array.isArray(nextState)) state = nextState;
-        const nextDeleted = safeParse(DELETED_KEY, deletedState); if (Array.isArray(nextDeleted)) deletedState = nextDeleted;
+        const nextState = safeParse(STORAGE_KEY, state); if (Array.isArray(nextState)) state = nextState.map(x => ({ ...x, severity: normalizeSeverity(x?.severity) }));
+        const nextDeleted = safeParse(DELETED_KEY, deletedState); if (Array.isArray(nextDeleted)) deletedState = nextDeleted.map(x => ({ ...x, severity: normalizeSeverity(x?.severity) }));
         const nextFeedback = safeParse(FEEDBACK_KEY, feedbackState); if (Array.isArray(nextFeedback)) feedbackState = nextFeedback;
         const nextUsers = safeParse(USERS_KEY, users); if (Array.isArray(nextUsers) && nextUsers.length) users = nextUsers;
         const nextSettings = safeParse(SETTINGS_KEY, settings); if (nextSettings && typeof nextSettings === 'object') settings = nextSettings;
@@ -959,6 +1106,185 @@
           broadcastSync('saveAll');
         } catch (err) {
           alert('تعذر حفظ البيانات محلياً (ربما حجم الصور كبير جداً). جرّب إزالة الصورة أو اختيار صورة أصغر.');
+        }
+      }
+
+      function formatPctSafe(num, den) {
+        if (!den || den <= 0) return '0.0%';
+        return ((num / den) * 100).toFixed(1) + '%';
+      }
+
+      const renderBarRows = (entries, total, barColor = 'var(--brand)') => {
+        if (!entries.length || !total) return '<div style="color:var(--muted);font-size:.86rem;">لا توجد بيانات كافية.</div>';
+        return entries.map(([k, v]) => {
+          const pct = total ? ((v / total) * 100).toFixed(1) : '0.0';
+          const widthPct = total ? Math.min(100, Math.round((v / total) * 100)) : 0;
+          return `<div style="margin-bottom:10px;"><div style="display:flex;justify-content:space-between;font-size:.84rem;"><span>${escapeHtml(k)}</span><span>${v} (${pct}%)</span></div><div style="height:8px;background:var(--surface-2);border-radius:999px;overflow:hidden;border:1px solid var(--border);"><div style="width:${widthPct}%;height:100%;background:${barColor};"></div></div></div>`;
+        }).join('');
+      };
+
+      function buildKpiDataset() {
+        const start = (kpiFrom || monthStartStr()) <= (kpiTo || todayStr()) ? (kpiFrom || monthStartStr()) : (kpiTo || todayStr());
+        const end = (kpiFrom || monthStartStr()) <= (kpiTo || todayStr()) ? (kpiTo || todayStr()) : (kpiFrom || monthStartStr());
+        const scopedComplaints = state.filter(x => {
+          if (kpiAllMode) return true;
+          const d = String(x.date || '');
+          return d >= start && d <= end;
+        });
+        const aggDaily = getAggregatedDaily(start, end, kpiAllMode).record;
+        const scopeBranch = (currentUser && currentUser.branchScope !== 'all')
+          ? currentUser.branchScope
+          : (document.getElementById('branchFilter')?.value || 'all');
+
+        const branchesList = scopeBranch === 'all'
+          ? BRANCHES
+          : BRANCHES.filter(b => normalizeBranchName(b) === normalizeBranchName(scopeBranch));
+
+        const rows = branchesList.map((branch, idx) => {
+          const bNorm = normalizeBranchName(branch);
+          const bComplaints = scopedComplaints.filter(x => normalizeBranchName(x.branch) === bNorm);
+          const counts = {};
+          KPI_COLUMNS.forEach(col => {
+            counts[col.key] = bComplaints.filter(x => String(x.category || '').trim() === col.key).length;
+          });
+          const totalComplaints = bComplaints.length;
+          const salesRow = aggDaily.sales?.[branch] || {};
+          const tx = Number(salesRow.tc || 0) + AGGREGATORS.reduce((sum, ag) => sum + Number(salesRow[ag] || 0), 0);
+          return { sn: idx + 1, branch, counts, totalComplaints, tx };
+        });
+
+        const colTotals = Object.fromEntries(KPI_COLUMNS.map(col => [col.key, 0]));
+        let grandComplaints = 0;
+        let grandTx = 0;
+        rows.forEach(r => {
+          KPI_COLUMNS.forEach(col => { colTotals[col.key] += r.counts[col.key]; });
+          grandComplaints += r.totalComplaints;
+          grandTx += r.tx;
+        });
+
+        return { start, end, rows, colTotals, grandComplaints, grandTx };
+      }
+
+      function renderComplainsKpiView() {
+        const fromInp = document.getElementById('kpiFromDate');
+        const toInp = document.getElementById('kpiToDate');
+        if (fromInp && fromInp.value !== kpiFrom) fromInp.value = kpiFrom;
+        if (toInp && toInp.value !== kpiTo) toInp.value = kpiTo;
+
+        const { start, end, rows, colTotals, grandComplaints, grandTx } = buildKpiDataset();
+        const summaryEl = document.getElementById('kpiPeriodSummary');
+        if (summaryEl) {
+          summaryEl.textContent = kpiAllMode
+            ? `الوضع: كل البيانات (${rows.length} فرع)`
+            : `الفترة: من ${start} إلى ${end} (${rows.length} فرع)`;
+        }
+
+        const topKpis = document.getElementById('kpiTopSummary');
+        if (topKpis) {
+          topKpis.innerHTML = `
+            <div class="kpi"><span>إجمالي الشكاوى (الفترة)</span><strong>${grandComplaints}</strong></div>
+            <div class="kpi"><span>إجمالي الطلبات (Transaction)</span><strong>${grandTx}</strong></div>
+            <div class="kpi"><span>نسبة الشكاوى من توتال الأوردرات</span><strong>${formatPctSafe(grandComplaints, grandTx)}</strong></div>
+            <div class="kpi"><span>عدد الفروع</span><strong>${rows.length}</strong></div>
+          `;
+        }
+
+        const table = document.getElementById('complaintsKpiTable');
+        if (!table) return;
+
+        const groupHeaders = KPI_COLUMNS.map(col => `<th class="kpi-navy" colspan="3">${escapeHtml(col.label)}<div style="font-size:.66rem;font-weight:500;opacity:.85;">${escapeHtml(col.key)}</div></th>`).join('');
+        const subHeaders = KPI_COLUMNS.map(() => `<th class="kpi-sub">Complaints</th><th class="kpi-sub">% Trans.</th><th class="kpi-sub-comp">% Comp.</th>`).join('');
+
+        const bodyHtml = rows.map(r => {
+          const cells = KPI_COLUMNS.map(col => {
+            const c = r.counts[col.key] || 0;
+            const hitClass = c > 0 ? 'kpi-hit' : 'kpi-zero';
+            const compClass = c > 0 ? 'kpi-comp-col kpi-comp-hit' : 'kpi-comp-col';
+            return `<td class="${hitClass}">${c}</td><td>${formatPctSafe(c, r.tx)}</td><td class="${compClass}">${formatPctSafe(c, r.totalComplaints)}</td>`;
+          }).join('');
+          return `
+            <tr>
+              <td>${r.sn}</td>
+              <td class="kpi-store">${escapeHtml(r.branch)}</td>
+              ${cells}
+              <td><strong>${r.totalComplaints}</strong></td>
+              <td>${formatPctSafe(r.totalComplaints, r.tx)}</td>
+              <td>${r.tx}</td>
+            </tr>
+          `;
+        }).join('');
+
+        const footCells = KPI_COLUMNS.map(col => {
+          const c = colTotals[col.key] || 0;
+          return `<td>${c}</td><td>${formatPctSafe(c, grandTx)}</td><td class="kpi-comp-foot">${formatPctSafe(c, grandComplaints)}</td>`;
+        }).join('');
+
+        table.innerHTML = `
+          <thead>
+            <tr>
+              <th class="kpi-navy" colspan="2">From ${escapeHtml(kpiAllMode ? 'ALL' : start)}</th>
+              <th class="kpi-title" colspan="${KPI_COLUMNS.length * 3}">Total Complaints KPI</th>
+              <th class="kpi-navy" colspan="3">Summary</th>
+            </tr>
+            <tr>
+              <th class="kpi-navy" colspan="2">To ${escapeHtml(kpiAllMode ? 'ALL' : end)}</th>
+              ${groupHeaders}
+              <th class="kpi-navy">Complaints</th>
+              <th class="kpi-navy">% To Trans.</th>
+              <th class="kpi-navy">Transaction</th>
+            </tr>
+            <tr>
+              <th class="kpi-sub">Sn.</th>
+              <th class="kpi-sub">Stores</th>
+              ${subHeaders}
+              <th class="kpi-sub">Total</th>
+              <th class="kpi-sub">Rate</th>
+              <th class="kpi-sub">Count</th>
+            </tr>
+          </thead>
+          <tbody>${bodyHtml}</tbody>
+          <tfoot>
+            <tr>
+              <td colspan="2">Total</td>
+              ${footCells}
+              <td>${grandComplaints}</td>
+              <td>${formatPctSafe(grandComplaints, grandTx)}</td>
+              <td>${grandTx}</td>
+            </tr>
+          </tfoot>
+        `;
+
+        const branchShareEl = document.getElementById('kpiBranchShareBars');
+        if (branchShareEl) {
+          const entries = rows
+            .filter(r => r.totalComplaints > 0)
+            .sort((a, b) => b.totalComplaints - a.totalComplaints)
+            .map(r => [r.branch, r.totalComplaints]);
+          branchShareEl.innerHTML = renderBarRows(entries, grandComplaints, '#1f4068');
+        }
+
+        const catShareEl = document.getElementById('kpiCategoryShareBars');
+        if (catShareEl) {
+          const entries = KPI_COLUMNS
+            .map(col => [`${col.label} (${col.key})`, colTotals[col.key] || 0])
+            .filter(([, v]) => v > 0)
+            .sort((a, b) => b[1] - a[1]);
+          catShareEl.innerHTML = renderBarRows(entries, grandComplaints, '#0f766e');
+        }
+
+        const ordersShareEl = document.getElementById('kpiOrdersShareBars');
+        if (ordersShareEl) {
+          const totalBar = `<div style="margin-bottom:12px;padding:8px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);display:flex;justify-content:space-between;font-size:.86rem;"><strong>الإجمالي الكلي</strong><strong>${grandComplaints} / ${grandTx} (${formatPctSafe(grandComplaints, grandTx)})</strong></div>`;
+          const perBranchBars = rows
+            .filter(r => r.totalComplaints > 0 || r.tx > 0)
+            .sort((a, b) => (b.tx ? b.totalComplaints / b.tx : 0) - (a.tx ? a.totalComplaints / a.tx : 0))
+            .slice(0, 8)
+            .map(r => {
+              const pctNum = r.tx > 0 ? (r.totalComplaints / r.tx) * 100 : 0;
+              const widthPct = Math.min(100, Math.round(pctNum * 10));
+              return `<div style="margin-bottom:8px;"><div style="display:flex;justify-content:space-between;font-size:.82rem;"><span>${escapeHtml(r.branch)}</span><span>${r.totalComplaints} / ${r.tx} (${pctNum.toFixed(2)}%)</span></div><div style="height:7px;background:var(--surface-2);border-radius:999px;overflow:hidden;border:1px solid var(--border);"><div style="width:${widthPct}%;height:100%;background:var(--brand);"></div></div></div>`;
+            }).join('');
+          ordersShareEl.innerHTML = totalBar + (perBranchBars || '<div style="color:var(--muted);font-size:.84rem;">لا توجد بيانات طلبات مسجلة.</div>');
         }
       }
 
@@ -996,7 +1322,9 @@
       window.sendWhatsApp = (item) => {
         const branchNum = formatPhoneForWa(settings.waNumbers?.[item.branch] || '');
         if (!branchNum) { alert(`من فضلك أضف رقم واتساب فرع "${item.branch}" من زر الإعدادات أولاً.`); return; }
-        const msg = [`🚨 *شكوى جديدة - أرابياتا (arabiata)*`, `📍 *الفرع:* ${item.branch}`, `👤 *العميل:* ${item.customer}`, `📞 *رقم التليفون:* ${item.phone}`, `🧾 *نوع الأوردر:* ${item.orderType}`, `🏷️ *التصنيف:* ${item.category}`, `📅 *التاريخ:* ${item.date}`, `📝 *التفاصيل:* ${item.notes}`, `🛠️ *الإجراء:* ${item.action || 'لم يتم تحديد إجراء بعد'}`].join('\n');
+        const sev = normalizeSeverity(item.severity);
+        const sevLine = sev === 'Critical' ? '🔴 *Severity:* ● Critical' : '⚪ *Severity:* Non-Critical';
+        const msg = [`🚨 *شكوى جديدة - أرابياتا (arabiata)*`, sevLine, `📍 *الفرع:* ${item.branch}`, `👤 *العميل:* ${item.customer}`, `📞 *رقم التليفون:* ${item.phone}`, `🧾 *نوع الأوردر:* ${item.orderType}`, `🏷️ *التصنيف:* ${item.category}`, `📅 *التاريخ:* ${item.date}`, `📝 *التفاصيل:* ${item.notes}`, `🛠️ *الإجراء:* ${item.action || 'لم يتم تحديد إجراء بعد'}`].join('\n');
         window.open(`https://wa.me/${branchNum}?text=${encodeURIComponent(msg)}`, '_blank');
       };
       window.sendWhatsAppById = (id) => { const item = state.find(x => x.id === id) || deletedState.find(x => x.id === id); if (item) sendWhatsApp(item); };
@@ -1031,10 +1359,30 @@
       const filteredLiveItems = () => {
         const eff = getEffectiveLiveCutoff();
         let base = filteredItems();
-        if (!liveShowAllDays && liveFilterDate) {
+        if (liveFilterMode === 'day' && liveFilterDate) {
           base = base.filter(x => String(x.date || '') === liveFilterDate);
+        } else if (liveFilterMode === 'range') {
+          const from = liveRangeFrom || todayStr();
+          const to = liveRangeTo || todayStr();
+          const start = from <= to ? from : to;
+          const end = from <= to ? to : from;
+          base = base.filter(x => {
+            const d = String(x.date || '');
+            return d >= start && d <= end;
+          });
         }
-        return (!eff || !eff.ts) ? base : base.filter(x => parseComplaintTimestamp(x) >= Number(eff.ts));
+        if (eff && eff.ts) {
+          base = base.filter(x => parseComplaintTimestamp(x) >= Number(eff.ts));
+        }
+        if (liveSeverityFilter !== 'all') {
+          base = base.filter(x => normalizeSeverity(x.severity) === liveSeverityFilter);
+        }
+        return [...base].sort((a, b) => {
+          const sevA = normalizeSeverity(a.severity) === 'Critical' ? 0 : 1;
+          const sevB = normalizeSeverity(b.severity) === 'Critical' ? 0 : 1;
+          if (sevA !== sevB) return sevA - sevB;
+          return parseComplaintTimestamp(b) - parseComplaintTimestamp(a);
+        });
       };
       function canUserReceiveComplaint(user, item) { return !!(user && user.role !== 'admin' && user.branchScope !== 'all' && user.perms?.receive && normalizeBranchName(user.branchScope) === normalizeBranchName(item.branch)); }
       function getComplaintsForDailyScope() {
@@ -1104,10 +1452,6 @@
       window.updateCc = (key, val) => { if (dailyMode === 'range') return; const rec = ensureDay(selectedDate); if (key === 'answered' || key === 'lost') rec.cc[key] = Number(String(val || '0').replace(/,/g, '')) || 0; else if (key === 'gos') rec.cc.gos = String(val ?? '0').replace(/%/g, '').trim() || '0'; else rec.cc[key] = val; saveAll(); render(); };
       window.updateAgent = (i, key, val) => { if (dailyMode === 'range') return; ensureDay(selectedDate).agents[i][key] = key === 'name' ? val : (Number(String(val || '0').replace(/,/g, '')) || 0); saveAll(); render(); };
 
-      const renderBarRows = (entries, total, barColor = 'var(--brand)') => {
-        if (!entries.length || !total) return '<div style="color:var(--muted);font-size:.86rem;">لا توجد بيانات كافية.</div>';
-        return entries.map(([k, v]) => { const pct = total ? Math.round((v / total) * 100) : 0; return `<div style="margin-bottom:10px;"><div style="display:flex;justify-content:space-between;font-size:.86rem;"><span>${escapeHtml(k)}</span><span>${v} (${pct}%)</span></div><div style="height:8px;background:var(--surface-2);border-radius:999px;overflow:hidden;"><div style="width:${pct}%;height:100%;background:${barColor};"></div></div></div>`; }).join('');
-      };
       function getAgingBucket(dateStr) { if (!dateStr) return 'غير محدد'; const diffDays = Math.floor((new Date() - new Date(dateStr + 'T00:00:00')) / 86400000); if (diffDays <= 0) return 'اليوم (أقل من 24 ساعة)'; if (diffDays === 1) return 'يوم واحد (24–48 ساعة)'; if (diffDays <= 3) return '2–3 أيام'; return 'أكثر من 3 أيام (متأخر)'; }
 
       function renderAdvancedReportsAndExec() {
@@ -1121,8 +1465,8 @@
           return { branch: b, totalComp: bComplaints.length, delComp: bDel, opsComp: bOps, tc, totOrders, cancelNum: Number(activeRecord.cancel[b]?.num || 0), cancelVal: Number(activeRecord.cancel[b]?.val || 0), compPer1000: totOrders ? ((bComplaints.length / totOrders) * 1000) : null, hdPct: tc ? ((bDel / tc) * 100) : null };
         });
         document.getElementById('deliveryGapTableWrap').innerHTML = [...branchStats].filter(x => x.totalComp > 0 || x.tc > 0).sort((a, b) => (b.hdPct ?? -1) - (a.hdPct ?? -1) || b.delComp - a.delComp).slice(0, 8).map(x => `<div class="rank-item"><span><strong>${escapeHtml(x.branch)}</strong> <small style="color:var(--muted);">(دليفري: ${x.delComp} • تشغيل: ${x.opsComp})</small></span><span class="pill ${x.hdPct !== null && x.hdPct >= 2 ? 'danger' : ''}">${x.hdPct !== null ? x.hdPct.toFixed(1) + '% / HD' : x.delComp + ' شكوى'}</span></div>`).join('') || '<div style="color:var(--muted);font-size:.86rem;">لا توجد بيانات فروع حالياً.</div>';
-        const criticalItems = state.filter(x => CRITICAL_CATS.includes(x.category));
-        document.getElementById('criticalKpis').innerHTML = `<div class="kpi"><span>إجمالي البلاغات الحرجة</span><strong>${criticalItems.length}</strong></div><div class="kpi"><span>جسم غريب</span><strong style="color:var(--danger);">${state.filter(x => x.category === 'جسم غريب').length}</strong></div><div class="kpi"><span>جودة المنتج</span><strong>${state.filter(x => x.category === 'جوده').length}</strong></div><div class="kpi"><span>عميل مدعى</span><strong>${state.filter(x => x.category === 'عميل مدعى').length}</strong></div>`;
+        const criticalItems = state.filter(x => normalizeSeverity(x.severity) === 'Critical' || CRITICAL_CATS.includes(x.category));
+        document.getElementById('criticalKpis').innerHTML = `<div class="kpi"><span>إجمالي البلاغات الحرجة</span><strong>${criticalItems.length}</strong></div><div class="kpi"><span>Critical Severity</span><strong style="color:var(--danger);">${state.filter(x => normalizeSeverity(x.severity) === 'Critical').length}</strong></div><div class="kpi"><span>جودة المنتج</span><strong style="color:var(--danger);">${state.filter(x => x.category === 'جوده').length}</strong></div><div class="kpi"><span>عميل مدعى</span><strong style="color:var(--danger);">${state.filter(x => x.category === 'عميل مدعى').length}</strong></div>`;
         const hmHead = `<thead><tr><th>الفرع</th>${COMPLAINT_CATEGORIES.map(c => `<th>${escapeHtml(c)}</th>`).join('')}<th>الإجمالي</th></tr></thead>`;
         const hmRows = BRANCHES.map(b => { const bItems = state.filter(x => x.branch === b); let sum = 0; const cells = COMPLAINT_CATEGORIES.map(c => { const cnt = bItems.filter(x => x.category === c).length; sum += cnt; return `<td class="${cnt >= 3 ? 'heat-3' : cnt === 2 ? 'heat-2' : cnt === 1 ? 'heat-1' : ''}">${cnt || ''}</td>`; }).join(''); return `<tr><td style="text-align:right;font-weight:600;">${escapeHtml(b)}</td>${cells}<td><strong>${sum || ''}</strong></td></tr>`; }).join('');
         document.getElementById('heatmapTable').innerHTML = hmHead + `<tbody>${hmRows}</tbody>`;
@@ -1146,45 +1490,86 @@
         const items = filteredItems(); updateCutoffBadge(); const windowHours = getEditWindowHours();
         const liveDateInput = document.getElementById('liveDateInput');
         if (liveDateInput && liveDateInput.value !== liveFilterDate) liveDateInput.value = liveFilterDate;
+        const liveFromInput = document.getElementById('liveFromInput');
+        if (liveFromInput && liveFromInput.value !== liveRangeFrom) liveFromInput.value = liveRangeFrom;
+        const liveToInput = document.getElementById('liveToInput');
+        if (liveToInput && liveToInput.value !== liveRangeTo) liveToInput.value = liveRangeTo;
+
+        const liveSingleDateWrap = document.getElementById('liveSingleDateWrap');
+        const liveRangeWrap = document.getElementById('liveRangeWrap');
+        if (liveSingleDateWrap) liveSingleDateWrap.classList.toggle('hidden', liveFilterMode === 'range');
+        if (liveRangeWrap) liveRangeWrap.classList.toggle('hidden', liveFilterMode !== 'range');
+
         const liveTodayBtn = document.getElementById('liveTodayBtn');
+        const liveRangeBtn = document.getElementById('liveRangeBtn');
         const liveAllBtn = document.getElementById('liveAllDaysBtn');
         const liveSummary = document.getElementById('liveDateSummary');
         const liveItems = filteredLiveItems();
+
+        document.querySelectorAll('.sev-filter-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.severity === liveSeverityFilter);
+        });
+
+        const rangeStart = (liveRangeFrom || todayStr()) <= (liveRangeTo || todayStr()) ? (liveRangeFrom || todayStr()) : (liveRangeTo || todayStr());
+        const rangeEnd = (liveRangeFrom || todayStr()) <= (liveRangeTo || todayStr()) ? (liveRangeTo || todayStr()) : (liveRangeFrom || todayStr());
+
         if (liveSummary) {
-          liveSummary.textContent = liveShowAllDays
-            ? `كل الأيام (${liveItems.length})`
-            : `يوم ${liveFilterDate || todayStr()} (${liveItems.length})`;
+          const sevSuffix = liveSeverityFilter === 'all' ? '' : ` • ${liveSeverityFilter}`;
+          if (liveFilterMode === 'all') liveSummary.textContent = `كل الأيام (${liveItems.length})${sevSuffix}`;
+          else if (liveFilterMode === 'range') liveSummary.textContent = `الفترة: ${rangeStart} إلى ${rangeEnd} (${liveItems.length})${sevSuffix}`;
+          else liveSummary.textContent = `يوم ${liveFilterDate || todayStr()} (${liveItems.length})${sevSuffix}`;
         }
         if (liveTodayBtn) {
-          liveTodayBtn.classList.toggle('ok', !liveShowAllDays && liveFilterDate === todayStr());
-          liveTodayBtn.classList.toggle('secondary', liveShowAllDays || liveFilterDate !== todayStr());
+          liveTodayBtn.classList.toggle('ok', liveFilterMode === 'day' && liveFilterDate === todayStr());
+          liveTodayBtn.classList.toggle('secondary', !(liveFilterMode === 'day' && liveFilterDate === todayStr()));
+        }
+        if (liveRangeBtn) {
+          liveRangeBtn.classList.toggle('ok', liveFilterMode === 'range');
+          liveRangeBtn.classList.toggle('secondary', liveFilterMode !== 'range');
         }
         if (liveAllBtn) {
-          liveAllBtn.classList.toggle('ok', liveShowAllDays);
-          liveAllBtn.classList.toggle('secondary', !liveShowAllDays);
+          liveAllBtn.classList.toggle('ok', liveFilterMode === 'all');
+          liveAllBtn.classList.toggle('secondary', liveFilterMode !== 'all');
         }
+
+        const emptyMsg = liveSeverityFilter !== 'all'
+          ? `لا توجد بلاغات بمستوى ${escapeHtml(liveSeverityFilter)} مطابقة للفلتر.`
+          : (liveFilterMode === 'all'
+              ? 'لا توجد بلاغات في الأرشيف.'
+              : (liveFilterMode === 'range'
+                  ? `لا توجد بلاغات في الفترة من ${escapeHtml(rangeStart)} إلى ${escapeHtml(rangeEnd)}.`
+                  : `لا توجد بلاغات في يوم ${escapeHtml(liveFilterDate || todayStr())}.`));
 
         document.getElementById('liveCardsGrid').innerHTML = liveItems.map(x => {
           const normalizedStatus = x.status === 'مقفله' ? 'مغلقة' : (x.status === 'تم حل المشكلة' ? 'قيد المتابعة' : x.status);
+          const severity = normalizeSeverity(x.severity);
+          const isCritical = severity === 'Critical';
           const meta = getStatusMeta(normalizedStatus), allowReceive = canUserReceiveComplaint(currentUser, x), isReceived = !!x.receivedAt;
           const canEditThis = canUserEditComplaint(currentUser, x);
           const isExpiredLock = !!(currentUser && currentUser.role !== 'admin' && currentUser.branchScope !== 'all' && currentUser.perms?.edit && windowHours > 0 && !canEditThis);
           const repeatCount = getRepeatCountForItem(x);
           const repeatBadgeHtml = repeatCount > 0 ? `<button type="button" class="repeat-badge" onclick="editItem(${x.id})" title="عرض سجل شكاوى العميل السابقة">⚠️ متكرر (${repeatCount + 1})</button>` : '';
-          return `<article class="card ${meta.cardClass}"><div class="card-top"><strong>${escapeHtml(x.customer)}</strong><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">${repeatBadgeHtml}<span class="pill ${meta.pillClass}">${escapeHtml(normalizedStatus)}</span></div></div><div style="font-size:.84rem;color:var(--muted);">${escapeHtml(x.phone)} • <strong>${escapeHtml(x.branch)}</strong> • ${escapeHtml(x.orderType)}</div><div><strong>${escapeHtml(x.category)}:</strong> ${escapeHtml(x.notes)}</div>${x.image ? `<img class="complaint-thumb" src="${x.image}" alt="صورة البلاغ" onclick="openImageViewer(${x.id})" title="اضغط لتكبير الصورة" />` : ''}${x.notifiedPerson ? `<div style="font-size:.82rem;color:var(--muted);"><strong>تم تبليغ الفرع:</strong> ${escapeHtml(x.notifiedPerson)}</div>` : ''}${x.action ? `<div style="font-size:.82rem;color:var(--muted);"><strong>الإجراء:</strong> ${escapeHtml(x.action)}</div>` : ''}${isReceived ? `<div style="font-size:.82rem;background:var(--info-soft, #dbeafe);color:var(--info, #1d4ed8);padding:8px 10px;border-radius:8px;"><strong>تم استقبال الشكوى</strong>${x.receivedBy ? ` بواسطة (${escapeHtml(x.receivedBy)})` : ''}<div style="font-size:.75rem;margin-top:3px;">وقت الاستقبال: <strong>${escapeHtml(x.receivedAt)}</strong></div></div>` : ''}${isExpiredLock ? `<div class="lock-note">🔒 انتهت مهلة التعديل (${windowHours} ساعات من التسجيل)</div>` : ''}<div style="font-size:.8rem;color:var(--muted);display:grid;gap:3px;line-height:1.45;"><div>تاريخ تسجيل الشكوى: <strong>${escapeHtml(x.date || '—')}</strong></div><div>وقت تسجيل الشكوى: <strong>${escapeHtml(x.time || '—')}</strong></div><div>تاريخ الطلب: <strong>${escapeHtml(x.orderDate || '—')}</strong></div><div>وقت الطلب: <strong>${escapeHtml(x.orderTime || '—')}</strong></div></div><div class="actions"><button class="btn wa" onclick="sendWhatsAppById(${x.id})">واتساب الفرع</button>${allowReceive && !isReceived ? `<button class="btn info" onclick="markComplaintReceived(${x.id})">تم استقبال الشكوى</button>` : ''}${canEditThis ? `<button class="btn secondary" onclick="toggleStatus(${x.id})">تغيير الحالة</button>` : ''}${canEditThis ? `<button class="btn secondary" onclick="editItem(${x.id})">تعديل</button>` : ''}${!currentUser || currentUser?.perms?.delete ? `<button class="btn danger" onclick="deleteItem(${x.id})">حذف</button>` : ''}</div></article>`;
-        }).join('') || `<div class="card">لا توجد بلاغات في ${liveShowAllDays ? 'الأرشيف' : `يوم ${escapeHtml(liveFilterDate || todayStr())}`}.</div>`;
+          const severityBadgeHtml = isCritical
+            ? `<span class="severity-badge critical">● Critical</span>`
+            : `<span class="severity-badge non-critical">Non-Critical</span>`;
+          return `<article class="card ${meta.cardClass} ${isCritical ? 'severity-critical' : ''}"><div class="card-top"><strong>${escapeHtml(x.customer)}</strong><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">${severityBadgeHtml}${repeatBadgeHtml}<span class="pill ${meta.pillClass}">${escapeHtml(normalizedStatus)}</span></div></div><div style="font-size:.84rem;color:var(--muted);">${escapeHtml(x.phone)} • <strong>${escapeHtml(x.branch)}</strong> • ${escapeHtml(x.orderType)}</div><div><strong>${escapeHtml(x.category)}:</strong> ${escapeHtml(x.notes)}</div>${x.image ? `<img class="complaint-thumb" src="${x.image}" alt="صورة البلاغ" onclick="openImageViewer(${x.id})" title="اضغط لتكبير الصورة" />` : ''}${x.notifiedPerson ? `<div style="font-size:.82rem;color:var(--muted);"><strong>تم تبليغ الفرع:</strong> ${escapeHtml(x.notifiedPerson)}</div>` : ''}${x.action ? `<div style="font-size:.82rem;color:var(--muted);"><strong>الإجراء:</strong> ${escapeHtml(x.action)}</div>` : ''}${isReceived ? `<div style="font-size:.82rem;background:var(--info-soft, #dbeafe);color:var(--info, #1d4ed8);padding:8px 10px;border-radius:8px;"><strong>تم استقبال الشكوى</strong>${x.receivedBy ? ` بواسطة (${escapeHtml(x.receivedBy)})` : ''}<div style="font-size:.75rem;margin-top:3px;">وقت الاستقبال: <strong>${escapeHtml(x.receivedAt)}</strong></div></div>` : ''}${isExpiredLock ? `<div class="lock-note">🔒 انتهت مهلة التعديل (${windowHours} ساعات من التسجيل)</div>` : ''}<div style="font-size:.8rem;color:var(--muted);display:grid;gap:3px;line-height:1.45;"><div>تاريخ تسجيل الشكوى: <strong>${escapeHtml(x.date || '—')}</strong></div><div>وقت تسجيل الشكوى: <strong>${escapeHtml(x.time || '—')}</strong></div><div>تاريخ الطلب: <strong>${escapeHtml(x.orderDate || '—')}</strong></div><div>وقت الطلب: <strong>${escapeHtml(x.orderTime || '—')}</strong></div></div><div class="actions"><button class="btn wa" onclick="sendWhatsAppById(${x.id})">واتساب الفرع</button>${allowReceive && !isReceived ? `<button class="btn info" onclick="markComplaintReceived(${x.id})">تم استقبال الشكوى</button>` : ''}${canEditThis ? `<button class="btn secondary" onclick="toggleStatus(${x.id})">تغيير الحالة</button>` : ''}${canEditThis ? `<button class="btn secondary" onclick="editItem(${x.id})">تعديل</button>` : ''}${!currentUser || currentUser?.perms?.delete ? `<button class="btn danger" onclick="deleteItem(${x.id})">حذف</button>` : ''}</div></article>`;
+        }).join('') || `<div class="card">${emptyMsg}</div>`;
 
         document.getElementById('archiveBody').innerHTML = items.map(x => {
           const normalizedStatus = x.status === 'مقفله' ? 'مغلقة' : (x.status === 'تم حل المشكلة' ? 'قيد المتابعة' : x.status), meta = getStatusMeta(normalizedStatus);
-          return `<tr><td>${escapeHtml(x.orderDate || x.date)}</td><td>${escapeHtml(x.orderTime || x.time || '—')}</td><td>${escapeHtml(x.customer)}</td><td>${escapeHtml(x.phone)}</td><td><strong>${escapeHtml(x.branch)}</strong></td><td>${escapeHtml(x.orderType)}</td><td>${escapeHtml(x.category)}</td><td><span class="pill ${meta.pillClass}">${escapeHtml(normalizedStatus)}</span></td><td style="text-align:right;white-space:normal;">${escapeHtml(x.notes)}${x.image ? ` <button type="button" class="btn secondary" style="padding:2px 6px;font-size:.7rem;" onclick="openImageViewer(${x.id})">صورة</button>` : ''}</td><td><button class="btn wa" style="padding:4px 8px;font-size:.75rem;" onclick="sendWhatsAppById(${x.id})">إرسال</button></td></tr>`;
+          const severity = normalizeSeverity(x.severity);
+          const sevCell = severity === 'Critical' ? `<span class="severity-badge critical">● Critical</span>` : `<span class="severity-badge non-critical">Non-Critical</span>`;
+          return `<tr><td>${escapeHtml(x.orderDate || x.date)}</td><td>${escapeHtml(x.orderTime || x.time || '—')}</td><td>${escapeHtml(x.customer)}</td><td>${escapeHtml(x.phone)}</td><td><strong>${escapeHtml(x.branch)}</strong></td><td>${escapeHtml(x.orderType)}</td><td>${escapeHtml(x.category)}</td><td>${sevCell}</td><td><span class="pill ${meta.pillClass}">${escapeHtml(normalizedStatus)}</span></td><td style="text-align:right;white-space:normal;">${escapeHtml(x.notes)}${x.image ? ` <button type="button" class="btn secondary" style="padding:2px 6px;font-size:.7rem;" onclick="openImageViewer(${x.id})">صورة</button>` : ''}</td><td><button class="btn wa" style="padding:4px 8px;font-size:.75rem;" onclick="sendWhatsAppById(${x.id})">إرسال</button></td></tr>`;
         }).join('');
 
         const deletedItems = filteredDeletedItems();
         const canDeletePerm = !currentUser || !!currentUser?.perms?.delete;
         document.getElementById('deletedBody').innerHTML = deletedItems.length ? deletedItems.map(x => {
           const normalizedStatus = x.status === 'مقفله' ? 'مغلقة' : (x.status === 'تم حل المشكلة' ? 'قيد المتابعة' : (x.status || 'جديد')), meta = getStatusMeta(normalizedStatus);
-          return `<tr><td>${escapeHtml(x.orderDate || x.date || '—')}</td><td>${escapeHtml(x.orderTime || x.time || '—')}</td><td>${escapeHtml(x.customer || '—')}</td><td>${escapeHtml(x.phone || '—')}</td><td><strong>${escapeHtml(x.branch || '—')}</strong></td><td>${escapeHtml(x.orderType || '—')}</td><td>${escapeHtml(x.category || '—')}</td><td><span class="pill ${meta.pillClass}">${escapeHtml(normalizedStatus)}</span></td><td style="text-align:right;white-space:normal;">${escapeHtml(x.notes || '—')}${x.image ? ` <button type="button" class="btn secondary" style="padding:2px 6px;font-size:.7rem;" onclick="openImageViewer(${x.id})">صورة</button>` : ''}</td><td><div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">${canDeletePerm ? `<button class="btn ok" style="padding:4px 9px;font-size:.75rem;" onclick="restoreItem(${x.id})">استرجاع</button><button class="btn danger" style="padding:4px 9px;font-size:.75rem;" onclick="deletePermanentItem(${x.id})">حذف نهائي</button>` : '<span style="color:var(--muted);font-size:.75rem;">للعرض فقط</span>'}</div></td></tr>`;
-        }).join('') : '<tr><td colspan="10" style="color:var(--muted);padding:18px;">لا توجد شكاوى محذوفة مطابقة.</td></tr>';
+          const severity = normalizeSeverity(x.severity);
+          const sevCell = severity === 'Critical' ? `<span class="severity-badge critical">● Critical</span>` : `<span class="severity-badge non-critical">Non-Critical</span>`;
+          return `<tr><td>${escapeHtml(x.orderDate || x.date || '—')}</td><td>${escapeHtml(x.orderTime || x.time || '—')}</td><td>${escapeHtml(x.customer || '—')}</td><td>${escapeHtml(x.phone || '—')}</td><td><strong>${escapeHtml(x.branch || '—')}</strong></td><td>${escapeHtml(x.orderType || '—')}</td><td>${escapeHtml(x.category || '—')}</td><td>${sevCell}</td><td><span class="pill ${meta.pillClass}">${escapeHtml(normalizedStatus)}</span></td><td style="text-align:right;white-space:normal;">${escapeHtml(x.notes || '—')}${x.image ? ` <button type="button" class="btn secondary" style="padding:2px 6px;font-size:.7rem;" onclick="openImageViewer(${x.id})">صورة</button>` : ''}</td><td><div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">${canDeletePerm ? `<button class="btn ok" style="padding:4px 9px;font-size:.75rem;" onclick="restoreItem(${x.id})">استرجاع</button><button class="btn danger" style="padding:4px 9px;font-size:.75rem;" onclick="deletePermanentItem(${x.id})">حذف نهائي</button>` : '<span style="color:var(--muted);font-size:.75rem;">للعرض فقط</span>'}</div></td></tr>`;
+        }).join('') : '<tr><td colspan="11" style="color:var(--muted);padding:18px;">لا توجد شكاوى محذوفة مطابقة.</td></tr>';
 
         const total = state.length, closed = state.filter(x => x.status === 'مغلقة' || x.status === 'مقفله').length, openCount = total - closed;
         const kpiHtml = `<div class="kpi"><span>إجمالي الشكاوى</span><strong>${total}</strong></div><div class="kpi"><span>قيد المتابعة / جديد</span><strong>${openCount}</strong></div><div class="kpi"><span>مغلقة</span><strong>${closed}</strong></div><div class="kpi"><span>نسبة الإغلاق</span><strong>${total ? Math.round((closed / total) * 100) : 0}%</strong></div>`;
@@ -1195,7 +1580,7 @@
         const orderBuckets = { 'تيك أواي / صالة (TA)': 0, 'دليفري (HD)': 0, 'شكوى فيدباك': 0, 'شكوى سوشيال ميديا': 0 };
         state.forEach(x => { const ot = String(x.orderType || '').trim(); if (ot === 'TA' || ot.includes('TA') || ot.includes('تيك')) orderBuckets['تيك أواي / صالة (TA)']++; else if (ot.includes('فيدباك') || ot.toLowerCase().includes('feedback')) orderBuckets['شكوى فيدباك']++; else if (ot.includes('سوشيال') || ot.toLowerCase().includes('social')) orderBuckets['شكوى سوشيال ميديا']++; else orderBuckets['دليفري (HD)']++; });
         document.getElementById('orderTypeBars').innerHTML = renderBarRows(Object.entries(orderBuckets).sort((a, b) => b[1] - a[1]), total);
-        renderAdvancedReportsAndExec(); renderFeedbackSection();
+        renderAdvancedReportsAndExec(); renderFeedbackSection(); renderComplainsKpiView();
         document.getElementById('alertBanner').classList.toggle('hidden', openCount === 0);
         if (currentView === 'daily') renderDailyTables();
       }
@@ -1210,6 +1595,7 @@
         document.getElementById('fOrderType').value = item.orderType || 'HD'; updateCategoryOptions();
         document.getElementById('fCustomer').value = item.customer; document.getElementById('fPhone').value = item.phone;
         document.getElementById('fCategory').value = COMPLAINT_CATEGORIES.includes(item.category) ? item.category : 'غير ذلك';
+        document.getElementById('fSeverity').value = normalizeSeverity(item.severity);
         document.getElementById('fStatus').value = item.status === 'مقفله' ? 'مغلقة' : (item.status === 'تم حل المشكلة' ? 'قيد المتابعة' : (item.status || 'جديد'));
         document.getElementById('fOrderDate').value = item.orderDate || item.date || ''; document.getElementById('fOrderTime').value = item.orderTime || '';
         document.getElementById('fAction').value = item.action || ''; document.getElementById('fNotifiedPerson').value = item.notifiedPerson || '';
@@ -1231,11 +1617,12 @@
         currentUser = user; user.perms = { create: false, edit: false, delete: false, export: false, settings: false, receive: false, ...(user.perms || {}) };
         const allowedViews = Array.isArray(user.views) && user.views.length ? [...user.views] : ['live'];
         if (!allowedViews.includes('feedback')) allowedViews.splice(1, 0, 'feedback');
+        if (user.role === 'admin' && !allowedViews.includes('kpi')) allowedViews.push('kpi');
         const label = document.getElementById('branchCountLabel'); if (label) label.textContent = user.branchScope === 'all' ? `${user.name} • جميع الفروع (${BRANCHES.length})` : `${user.name} • فرع ${user.branchScope}`;
         document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.toggle('hidden', !allowedViews.includes(btn.dataset.view)));
         const firstAllowed = allowedViews[0] || 'live'; currentView = firstAllowed;
         document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === firstAllowed));
-        ['live','feedback','daily','archive','deleted','reports','exec'].forEach(v => document.getElementById('view-' + v).classList.toggle('hidden', v !== firstAllowed));
+        ALL_VIEWS.forEach(v => document.getElementById('view-' + v).classList.toggle('hidden', v !== firstAllowed));
         document.getElementById('openNewModalBtn').classList.toggle('hidden', !user.perms.create); document.getElementById('fabBtn').classList.toggle('hidden', !user.perms.create);
         document.getElementById('exportCsvBtn').classList.toggle('hidden', !user.perms.export); document.getElementById('exportDailyCsvBtn').classList.toggle('hidden', !user.perms.export);
         document.getElementById('openSettingsBtn').classList.toggle('hidden', !user.perms.settings);
@@ -1253,25 +1640,72 @@
         if (!matched) { alert('اسم المستخدم أو كلمة المرور غير صحيحة'); return; }
         document.getElementById('customerFeedbackPortal').classList.add('hidden'); document.getElementById('loginScreen').classList.add('hidden');
         const appEl = document.getElementById('appShell'); appEl.classList.remove('hidden'); appEl.style.display = 'grid';
-        liveFilterDate = todayStr(); liveShowAllDays = false;
+        liveFilterMode = 'day'; liveSeverityFilter = 'all'; liveFilterDate = todayStr(); liveRangeFrom = todayStr(); liveRangeTo = todayStr();
+        kpiFrom = monthStartStr(); kpiTo = todayStr(); kpiAllMode = false;
         document.getElementById('liveDateInput').value = liveFilterDate;
+        document.getElementById('liveFromInput').value = liveRangeFrom;
+        document.getElementById('liveToInput').value = liveRangeTo;
+        document.getElementById('kpiFromDate').value = kpiFrom;
+        document.getElementById('kpiToDate').value = kpiTo;
         document.getElementById('dailyDate').value = selectedDate; document.getElementById('dailyFrom').value = rangeFrom; document.getElementById('dailyTo').value = rangeTo;
         applyFontStyle(settings.fontStyle); populateDropdowns(); applyUserPermissions(matched); render();
       };
 
+      document.querySelectorAll('.sev-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          liveSeverityFilter = btn.dataset.severity || 'all';
+          render();
+        });
+      });
+
+      document.getElementById('kpiFromDate').addEventListener('change', (e) => { kpiAllMode = false; kpiFrom = e.target.value || monthStartStr(); renderComplainsKpiView(); });
+      document.getElementById('kpiToDate').addEventListener('change', (e) => { kpiAllMode = false; kpiTo = e.target.value || todayStr(); renderComplainsKpiView(); });
+      document.getElementById('kpiMonthBtn').addEventListener('click', () => { kpiAllMode = false; kpiFrom = monthStartStr(); kpiTo = todayStr(); renderComplainsKpiView(); });
+      document.getElementById('kpiAllBtn').addEventListener('click', () => { kpiAllMode = true; renderComplainsKpiView(); });
+      document.getElementById('exportKpiCsvBtn').addEventListener('click', () => {
+        const { start, end, rows, colTotals, grandComplaints, grandTx } = buildKpiDataset();
+        const header = ['Sn.', 'Stores', ...KPI_COLUMNS.flatMap(c => [`${c.label} Complaints`, `${c.label} % Trans.`, `${c.label} % Comp.`]), 'Complaints', '% To Trans.', 'Transaction'].join(',');
+        const body = rows.map(r => [r.sn, `"${r.branch}"`, ...KPI_COLUMNS.flatMap(c => [r.counts[c.key] || 0, formatPctSafe(r.counts[c.key] || 0, r.tx), formatPctSafe(r.counts[c.key] || 0, r.totalComplaints)]), r.totalComplaints, formatPctSafe(r.totalComplaints, r.tx), r.tx].join(','));
+        const foot = ['Total', '', ...KPI_COLUMNS.flatMap(c => [colTotals[c.key] || 0, formatPctSafe(colTotals[c.key] || 0, grandTx), formatPctSafe(colTotals[c.key] || 0, grandComplaints)]), grandComplaints, formatPctSafe(grandComplaints, grandTx), grandTx].join(',');
+        const csv = [header, ...body, foot].join('\n');
+        const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `arabiata-complains-kpi-${kpiAllMode ? 'all' : `${start}-to-${end}`}.csv`;
+        a.click();
+      });
+
       document.getElementById('liveDateInput').addEventListener('change', (e) => {
         liveFilterDate = e.target.value || todayStr();
-        liveShowAllDays = false;
+        liveFilterMode = 'day';
+        render();
+      });
+      document.getElementById('liveFromInput').addEventListener('change', (e) => {
+        liveRangeFrom = e.target.value || todayStr();
+        liveFilterMode = 'range';
+        render();
+      });
+      document.getElementById('liveToInput').addEventListener('change', (e) => {
+        liveRangeTo = e.target.value || todayStr();
+        liveFilterMode = 'range';
         render();
       });
       document.getElementById('liveTodayBtn').addEventListener('click', () => {
         liveFilterDate = todayStr();
-        liveShowAllDays = false;
+        liveFilterMode = 'day';
         document.getElementById('liveDateInput').value = liveFilterDate;
         render();
       });
+      document.getElementById('liveRangeBtn').addEventListener('click', () => {
+        liveFilterMode = 'range';
+        if (!liveRangeFrom) liveRangeFrom = todayStr();
+        if (!liveRangeTo) liveRangeTo = todayStr();
+        document.getElementById('liveFromInput').value = liveRangeFrom;
+        document.getElementById('liveToInput').value = liveRangeTo;
+        render();
+      });
       document.getElementById('liveAllDaysBtn').addEventListener('click', () => {
-        liveShowAllDays = true;
+        liveFilterMode = 'all';
         render();
       });
 
@@ -1304,20 +1738,21 @@
       document.getElementById('logoutBtn').addEventListener('click', () => { const appEl = document.getElementById('appShell'); if (appEl) { appEl.style.display = ''; appEl.classList.add('hidden'); } document.getElementById('fabBtn').classList.add('hidden'); document.getElementById('loginScreen').classList.remove('hidden'); });
       document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => {
         document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active')); btn.classList.add('active'); currentView = btn.dataset.view;
-        const titles = { live: 'البث الحي للبلاغات', feedback: 'آراء العملاء', daily: 'يومية الأوردرات — Call Center Daily Summary', archive: 'الأرشيف المحلي', deleted: 'الشكاوى المحذوفة', reports: 'تقارير الكفاءة', exec: 'الإدارة العليا' };
+        const titles = { live: 'البث الحي للبلاغات', feedback: 'آراء العملاء', daily: 'يومية الأوردرات — Call Center Daily Summary', archive: 'الأرشيف المحلي', deleted: 'الشكاوى المحذوفة', reports: 'تقارير الكفاءة', kpi: 'Complains KPI', exec: 'الإدارة العليا' };
         document.getElementById('pageTitle').textContent = titles[currentView];
-        ['live','feedback','daily','archive','deleted','reports','exec'].forEach(v => document.getElementById('view-' + v).classList.toggle('hidden', v !== currentView));
-        if (currentView === 'daily') renderDailyTables(); else if (currentView === 'reports' || currentView === 'exec') renderAdvancedReportsAndExec(); else if (currentView === 'feedback') renderFeedbackSection();
+        ALL_VIEWS.forEach(v => document.getElementById('view-' + v).classList.toggle('hidden', v !== currentView));
+        if (currentView === 'daily') renderDailyTables(); else if (currentView === 'reports' || currentView === 'exec') renderAdvancedReportsAndExec(); else if (currentView === 'feedback') renderFeedbackSection(); else if (currentView === 'kpi') renderComplainsKpiView();
       }));
 
-      const syncDailyModeUi = () => { const isRange = document.getElementById('modeRange').checked; dailyMode = isRange ? 'range' : 'single'; document.getElementById('singleDateWrap').classList.toggle('hidden', isRange); document.getElementById('rangeDatesWrap').classList.toggle('hidden', !isRange); renderDailyTables(); renderAdvancedReportsAndExec(); };
+      const syncDailyModeUi = () => { const isRange = document.getElementById('modeRange').checked; dailyMode = isRange ? 'range' : 'single'; document.getElementById('singleDateWrap').classList.toggle('hidden', isRange); document.getElementById('rangeDatesWrap').classList.toggle('hidden', !isRange); renderDailyTables(); renderAdvancedReportsAndExec(); renderComplainsKpiView(); };
       document.getElementById('modeSingle').addEventListener('change', syncDailyModeUi); document.getElementById('modeRange').addEventListener('change', syncDailyModeUi);
-      document.getElementById('dailyDate').addEventListener('change', (e) => { selectedDate = e.target.value || todayStr(); ensureDay(selectedDate); renderDailyTables(); renderAdvancedReportsAndExec(); });
-      document.getElementById('dailyFrom').addEventListener('change', (e) => { rangeFrom = e.target.value || todayStr(); renderDailyTables(); renderAdvancedReportsAndExec(); });
-      document.getElementById('dailyTo').addEventListener('change', (e) => { rangeTo = e.target.value || todayStr(); renderDailyTables(); renderAdvancedReportsAndExec(); });
+      document.getElementById('dailyDate').addEventListener('change', (e) => { selectedDate = e.target.value || todayStr(); ensureDay(selectedDate); renderDailyTables(); renderAdvancedReportsAndExec(); renderComplainsKpiView(); });
+      document.getElementById('dailyFrom').addEventListener('change', (e) => { rangeFrom = e.target.value || todayStr(); renderDailyTables(); renderAdvancedReportsAndExec(); renderComplainsKpiView(); });
+      document.getElementById('dailyTo').addEventListener('change', (e) => { rangeTo = e.target.value || todayStr(); renderDailyTables(); renderAdvancedReportsAndExec(); renderComplainsKpiView(); });
 
       const openNew = () => {
         document.getElementById('complaintForm').reset(); document.getElementById('editId').value = ''; document.getElementById('editTime').value = '';
+        document.getElementById('fSeverity').value = 'Non-Critical';
         document.getElementById('fOrderDate').value = selectedDate || todayStr(); document.getElementById('fOrderTime').value = '';
         document.getElementById('fNotifiedPerson').value = ''; document.getElementById('fImage').value = '';
         updateImagePreviewUi(''); showAllCustomerHistory = false; renderCustomerHistoryInModal(); updateCategoryOptions();
@@ -1329,7 +1764,7 @@
       document.getElementById('fImage').addEventListener('change', async (e) => { const file = e.target.files?.[0]; if (!file) return; try { updateImagePreviewUi(await compressImageFile(file)); } catch { alert('تعذر قراءة الصورة المختارة.'); } });
       document.getElementById('removeImageBtn').addEventListener('click', () => { document.getElementById('fImage').value = ''; updateImagePreviewUi(''); });
 
-      document.getElementById('modalWhatsAppBtn').addEventListener('click', () => sendWhatsApp({ date: selectedDate || todayStr(), time: document.getElementById('editTime').value || nowTimeStr(), branch: document.getElementById('fBranch').value, orderType: document.getElementById('fOrderType').value, customer: document.getElementById('fCustomer').value.trim() || 'غير محدد', phone: document.getElementById('fPhone').value.trim() || 'غير محدد', category: document.getElementById('fCategory').value, status: document.getElementById('fStatus').value, notes: document.getElementById('fNotes').value.trim() || 'بدون تفاصيل', action: document.getElementById('fAction').value.trim() }));
+      document.getElementById('modalWhatsAppBtn').addEventListener('click', () => sendWhatsApp({ date: selectedDate || todayStr(), time: document.getElementById('editTime').value || nowTimeStr(), branch: document.getElementById('fBranch').value, orderType: document.getElementById('fOrderType').value, customer: document.getElementById('fCustomer').value.trim() || 'غير محدد', phone: document.getElementById('fPhone').value.trim() || 'غير محدد', category: document.getElementById('fCategory').value, severity: normalizeSeverity(document.getElementById('fSeverity').value), status: document.getElementById('fStatus').value, notes: document.getElementById('fNotes').value.trim() || 'بدون تفاصيل', action: document.getElementById('fAction').value.trim() }));
 
       document.getElementById('complaintForm').addEventListener('submit', (e) => {
         e.preventDefault();
@@ -1339,7 +1774,7 @@
           ...(existingItem || {}),
           id: editId || Date.now(), date: existingItem?.date || selectedDate || todayStr(), time: editId ? (document.getElementById('editTime').value || nowTimeStr()) : nowTimeStr(),
           branch: document.getElementById('fBranch').value, orderType: document.getElementById('fOrderType').value, customer: document.getElementById('fCustomer').value.trim(), phone: document.getElementById('fPhone').value.trim(),
-          category: document.getElementById('fCategory').value, status: document.getElementById('fStatus').value, orderDate: document.getElementById('fOrderDate').value || '', orderTime: document.getElementById('fOrderTime').value || '',
+          category: document.getElementById('fCategory').value, severity: normalizeSeverity(document.getElementById('fSeverity').value), status: document.getElementById('fStatus').value, orderDate: document.getElementById('fOrderDate').value || '', orderTime: document.getElementById('fOrderTime').value || '',
           action: document.getElementById('fAction').value.trim(), notifiedPerson: document.getElementById('fNotifiedPerson').value.trim(), notes: document.getElementById('fNotes').value.trim(), image: currentModalImage || ''
         };
         if (editId) state = state.map(x => x.id === editId ? payload : x); else state.unshift(payload);
@@ -1375,13 +1810,18 @@
         reader.onload = () => {
           const lines = String(reader.result || '').split(/\r?\n/).filter(l => l.trim());
           if (lines.length < 2) return alert('ملف CSV فارغ أو غير صالح.');
+          const headerCols = parseCsvLine(lines[0]).map(h => h.replace(/^\uFEFF/, '').trim().toLowerCase());
+          const hasSeverityCol = headerCols.some(h => ['severity', 'الخطورة', 'خطورة'].includes(h));
           const imported = lines.slice(1).map((line, idx) => {
             const cols = parseCsvLine(line);
+            const rawSev = hasSeverityCol ? cols[7] : 'Non-Critical';
+            const statusColIdx = hasSeverityCol ? 8 : 7;
+            const notesColIdx = hasSeverityCol ? 9 : 8;
             return {
               id: Date.now() + idx, date: cols[0] || todayStr(), time: cols[1] || nowTimeStr(), customer: cols[2] || 'عميل',
               phone: cols[3] || '', branch: BRANCHES.includes(cols[4]) ? cols[4] : BRANCHES[0], orderType: cols[5] || 'HD',
-              category: COMPLAINT_CATEGORIES.includes(cols[6]) ? cols[6] : 'غير ذلك', status: cols[7] || 'جديد',
-              notes: cols[8] || '', action: '', notifiedPerson: '', image: ''
+              category: COMPLAINT_CATEGORIES.includes(cols[6]) ? cols[6] : 'غير ذلك', severity: normalizeSeverity(rawSev),
+              status: cols[statusColIdx] || 'جديد', notes: cols[notesColIdx] || '', action: '', notifiedPerson: '', image: ''
             };
           });
           state = [...imported, ...state]; saveAll(); render(); alert(`تم استيراد ${imported.length} بلاغ من CSV.`); e.target.value = '';
@@ -1389,7 +1829,7 @@
         reader.readAsText(file, 'utf-8');
       });
 
-      document.getElementById('exportCsvBtn').addEventListener('click', () => { const header = 'التاريخ,الوقت,العميل,الهاتف,الفرع,الأوردر,التصنيف,الحالة,الملاحظات\n', rows = state.map(x => [x.date, x.time || '', `"${String(x.customer || '').replace(/"/g, '""')}"`, x.phone, `"${String(x.branch || '').replace(/"/g, '""')}"`, `"${String(x.orderType || '').replace(/"/g, '""')}"`, `"${String(x.category || '').replace(/"/g, '""')}"`, `"${String(x.status || '').replace(/"/g, '""')}"`, `"${String(x.notes || '').replace(/"/g, '""')}"`].join(',')).join('\n'); const blob = new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8;' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'arabiata-complaints.csv'; a.click(); });
+      document.getElementById('exportCsvBtn').addEventListener('click', () => { const header = 'التاريخ,الوقت,العميل,الهاتف,الفرع,الأوردر,التصنيف,الخطورة,الحالة,الملاحظات\n', rows = state.map(x => [x.date, x.time || '', `"${String(x.customer || '').replace(/"/g, '""')}"`, x.phone, `"${String(x.branch || '').replace(/"/g, '""')}"`, `"${String(x.orderType || '').replace(/"/g, '""')}"`, `"${String(x.category || '').replace(/"/g, '""')}"`, `"${normalizeSeverity(x.severity)}"`, `"${String(x.status || '').replace(/"/g, '""')}"`, `"${String(x.notes || '').replace(/"/g, '""')}"`].join(',')).join('\n'); const blob = new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8;' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'arabiata-complaints.csv'; a.click(); });
 
       function renderUsersTable() { const tbl = document.getElementById('usersListTable'); if (!tbl) return; tbl.innerHTML = `<thead><tr><th>الاسم</th><th>اسم المستخدم</th><th>النطاق</th><th>إجراء</th></tr></thead><tbody>${users.map(u => `<tr><td><strong>${escapeHtml(u.name)}</strong></td><td>${escapeHtml(u.email)}</td><td>${u.branchScope === 'all' ? 'جميع الفروع' : escapeHtml(u.branchScope)}</td><td style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;"><button type="button" class="btn secondary" style="padding:3px 8px;font-size:.75rem;" onclick="openEditUserModal(${u.id})">تعديل الصلاحيات</button>${u.id !== currentUser?.id && u.role !== 'admin' ? `<button type="button" class="btn danger" style="padding:3px 8px;font-size:.75rem;" onclick="deleteUserAccount(${u.id})">حذف</button>` : ''}</td></tr>`).join('')}</tbody>`; }
       window.deleteUserAccount = (id) => { if (!confirm('متأكد من حذف هذا المستخدم؟')) return; users = users.filter(u => u.id !== id); saveUsers(); renderUsersTable(); };
