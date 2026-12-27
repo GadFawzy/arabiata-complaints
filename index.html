@@ -168,7 +168,7 @@
         border: 2px solid #dc2626 !important;
         border-right: 6px solid #b91c1c !important;
         background: linear-gradient(180deg, rgba(254, 226, 226, 0.42), var(--surface) 45%);
-        animation: criticalPulse 2.4s ease-in-out infinite;
+        /* animation disabled for smooth scrolling */
       }
       body.dark .card.severity-critical {
         background: linear-gradient(180deg, rgba(185, 28, 28, 0.24), var(--surface) 50%);
@@ -1270,6 +1270,12 @@
         }, 30000);
       }
 
+      let cloudPullTimer = null;
+      function scheduleCloudPull(delay = 350) {
+        clearTimeout(cloudPullTimer);
+        cloudPullTimer = setTimeout(() => pullCloudData(true), delay);
+      }
+
       let realtimeStarted = false;
       function startSupabaseRealtime() {
         if (!sbClient || realtimeStarted) return;
@@ -1288,16 +1294,20 @@
               showNewComplaintToast(mapped, true);
             }
           })
-          .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'complaints' }, () => pullCloudData(true))
-          .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'complaints' }, () => pullCloudData(true))
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'daily_records' }, () => pullCloudData(true))
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'app_settings' }, () => pullCloudData(true))
+          .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'complaints' }, () => scheduleCloudPull())
+          .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'complaints' }, () => scheduleCloudPull())
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'daily_records' }, () => scheduleCloudPull())
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'app_settings' }, () => scheduleCloudPull())
           .subscribe();
         startLiveFeedbackUpdates();
       }
 
+      let pullInFlight = null;
+      let lastCloudSnapshot = '';
       async function pullCloudData(silent = false) {
         if (!sbClient) return;
+        if (pullInFlight) return pullInFlight;
+        pullInFlight = (async () => {
         try {
           await pullCloudUsers();
           const { data: sessionData } = await sbClient.auth.getSession();
@@ -1338,11 +1348,18 @@
 
           setStorageBadge(anyCloudOk);
           startSupabaseRealtime();
+          const snap = `${state.length}:${deletedState.length}:${feedbackState.length}:${Object.keys(dailyByDate).length}:${state[0]?.id || ''}:${feedbackState[0]?.id || ''}`;
+          const changed = snap !== lastCloudSnapshot;
+          lastCloudSnapshot = snap;
           if (!silent) render();
-          else if (currentUser) render();
+          else if (currentUser && changed) renderActiveViewOnly();
         } catch (err) {
           setStorageBadge(false);
+        } finally {
+          pullInFlight = null;
         }
+        })();
+        return pullInFlight;
       }
 
       async function syncComplaintToCloud(item, isDeleted = false) {
@@ -1841,6 +1858,27 @@
         document.getElementById('execCriticalList').innerHTML = urgentList.length ? urgentList.map(x => `<div class="rank-item"><span><strong>${escapeHtml(x.branch)}</strong> — ${escapeHtml(x.customer)} (${escapeHtml(x.category)})</span><span class="pill warn">${escapeHtml(x.status)}</span></div>`).join('') : '<div style="color:var(--muted);font-size:.86rem;">لا توجد تنبيهات حرجة.</div>';
       }
 
+      let renderQueued = false;
+      function renderActiveViewOnly() {
+        if (renderQueued) return;
+        renderQueued = true;
+        requestAnimationFrame(() => {
+          renderQueued = false;
+          if (currentView === 'feedback') {
+            updateFeedbackShareUi();
+            renderFeedbackSection();
+            renderFeedbackBadge();
+          } else if (currentView === 'daily') {
+            renderDailyTables();
+          } else if (currentView === 'kpi') {
+            renderComplainsKpiView();
+          } else if (currentView === 'reports' || currentView === 'exec') {
+            renderAdvancedReportsAndExec();
+          } else {
+            render();
+          }
+        });
+      }
       function render() {
         const items = filteredItems(); updateCutoffBadge(); renderFeedbackBadge(); renderLiveBadge(); const windowHours = getEditWindowHours();
         const liveDateInput = document.getElementById('liveDateInput'), liveFromInput = document.getElementById('liveFromInput'), liveToInput = document.getElementById('liveToInput');
@@ -1903,7 +1941,7 @@
         document.getElementById('orderTypeBars').innerHTML = renderBarRows(Object.entries(orderBuckets).sort((a, b) => b[1] - a[1]), total);
         renderAdvancedReportsAndExec(); renderFeedbackSection(); renderComplainsKpiView();
         document.getElementById('alertBanner').classList.toggle('hidden', openCount === 0);
-        if (currentView === 'live') { clearLiveBadge(); render(); }
+        if (currentView === 'live') { clearLiveBadge(); }
         else if (currentView === 'daily') renderDailyTables();
       }
 
@@ -2223,22 +2261,22 @@
       document.getElementById('editUserForm').addEventListener('submit', (e) => { e.preventDefault(); const id = Number(document.getElementById('euId').value || 0), u = users.find(x => x.id === id); if (!u) return; const name = document.getElementById('euName').value.trim(), email = normalizeUsername(document.getElementById('euEmail').value), newPass = document.getElementById('euPass').value.trim(), branchScope = document.getElementById('euBranchScope').value, views = Array.from(document.querySelectorAll('.eu-view:checked')).map(el => el.value); const updated = { ...u, name, email, pass: newPass ? newPass : u.pass, branchScope, views, perms: { create: document.getElementById('euCanCreate').checked, edit: document.getElementById('euCanEdit').checked, delete: document.getElementById('euCanDelete').checked, export: document.getElementById('euCanExport').checked, settings: u.role === 'admin' ? true : document.getElementById('euCanSettings').checked, receive: document.getElementById('euCanReceive').checked } }; users = users.map(x => x.id === id ? updated : x); saveUsers(); renderUsersTable(); if (currentUser && currentUser.id === id) { applyUserPermissions(updated); render(); } document.getElementById('editUserModal').classList.add('hidden'); alert('تم حفظ تعديلات المستخدم والصلاحيات!'); });
       document.getElementById('toggleLiveClearBtn')?.addEventListener('click', () => { if (getEffectiveLiveCutoff()?.ts) clearLiveCutoffNow(); else setLiveCutoffToNow(); });
 
-      mountLogos(); applyFontStyle(settings.fontStyle); updateFeedbackShareUi(); renderFeedbackBadge(); renderLiveBadge();
+      mountLogos(); applyFontStyle(settings.fontStyle); renderFeedbackBadge(); renderLiveBadge();
       const params = new URLSearchParams(window.location.search);
       if (params.get('feedback') === '1' || window.location.hash === '#feedback') showCustomerFeedbackPortal();
 
-      (async () => {
+      setTimeout(async () => {
         if (!sbClient) return;
         try {
-          await pullCloudUsers();
           const { data } = await sbClient.auth.getSession();
           if (data?.session?.user) {
             setStorageBadge(true);
+            await pullCloudUsers();
             startSupabaseRealtime();
             await pullCloudData(true);
           }
         } catch (e) {}
-      })();
+      }, 120);
     </script>
   </body>
 </html>
