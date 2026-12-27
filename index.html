@@ -161,14 +161,15 @@
       .card.status-closed { border-right: 4px solid #16a34a; }
 
       @keyframes criticalPulse {
-        0%, 100% { box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.35), 0 12px 28px rgba(185, 28, 28, 0.24); }
-        50% { box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.55), 0 14px 34px rgba(185, 28, 28, 0.36); }
+        0%, 100% { box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.35); }
+        50% { box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.55); }
       }
       .card.severity-critical {
         border: 2px solid #dc2626 !important;
         border-right: 6px solid #b91c1c !important;
         background: linear-gradient(180deg, rgba(254, 226, 226, 0.42), var(--surface) 45%);
-        /* animation disabled for smooth scrolling */
+        animation: criticalPulse 2.8s ease-in-out infinite;
+        will-change: box-shadow;
       }
       body.dark .card.severity-critical {
         background: linear-gradient(180deg, rgba(185, 28, 28, 0.24), var(--surface) 50%);
@@ -1059,6 +1060,13 @@
       /* ==== تنبيه واستماع آراء العملاء التلقائي ==== */
       let unreadFeedbackCount = 0;
       let unreadLiveCount = 0;
+      let pullCloudTimer = null;
+      let lastQrUrl = '';
+
+      function scheduleCloudPull(silent = true) {
+        clearTimeout(pullCloudTimer);
+        pullCloudTimer = setTimeout(() => pullCloudData(silent), 250);
+      }
 
       function renderLiveBadge() {
         const badge = document.getElementById('live-badge');
@@ -1108,18 +1116,21 @@
         }
       }
 
+      let sharedAudioCtx = null;
       function playFeedbackAlertSound() {
         try {
-          const ctx = new (window.AudioContext || window.webkitAudioContext)();
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+          if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume();
+          const osc = sharedAudioCtx.createOscillator();
+          const gain = sharedAudioCtx.createGain();
           osc.type = 'sine';
           osc.frequency.value = 880;
           gain.gain.value = 0.08;
           osc.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(sharedAudioCtx.destination);
           osc.start();
-          osc.stop(ctx.currentTime + 0.18);
+          osc.stop(sharedAudioCtx.currentTime + 0.18);
         } catch (_) {}
       }
 
@@ -1233,18 +1244,14 @@
       }
 
       async function startLiveFeedbackUpdates() {
-        if (!sbClient) return;
-        if (feedbackRealtimeChannel) {
-          try { await sbClient.removeChannel(feedbackRealtimeChannel); } catch (_) {}
-          feedbackRealtimeChannel = null;
-        }
+        if (!sbClient || feedbackRealtimeChannel) return;
         feedbackRealtimeChannel = sbClient
           .channel('realtime-customer-feedback')
           .on(
             'postgres_changes',
             { event: 'INSERT', schema: 'public', table: 'customer_feedback' },
-            async (payload) => {
-              await pullCloudData(true);
+            (payload) => {
+              scheduleCloudPull(true);
               if (!isFeedbackTabActive()) {
                 unreadFeedbackCount += 1;
                 renderFeedbackBadge();
@@ -1256,9 +1263,7 @@
           .on(
             'postgres_changes',
             { event: 'UPDATE', schema: 'public', table: 'customer_feedback' },
-            async () => {
-              await pullCloudData(true);
-            }
+            () => scheduleCloudPull(true)
           )
           .subscribe();
 
@@ -1267,13 +1272,7 @@
           if (document.visibilityState === 'visible' && currentUser) {
             pullCloudData(true);
           }
-        }, 30000);
-      }
-
-      let cloudPullTimer = null;
-      function scheduleCloudPull(delay = 350) {
-        clearTimeout(cloudPullTimer);
-        cloudPullTimer = setTimeout(() => pullCloudData(true), delay);
+        }, 45000);
       }
 
       let realtimeStarted = false;
@@ -1282,8 +1281,8 @@
         realtimeStarted = true;
         sbClient
           .channel('arabiata-realtime')
-          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'complaints' }, async (payload) => {
-            await pullCloudData(true);
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'complaints' }, (payload) => {
+            scheduleCloudPull(true);
             const row = payload?.new;
             if (!row || row.is_deleted) return;
             const mapped = mapDbToComplaint(row);
@@ -1294,20 +1293,16 @@
               showNewComplaintToast(mapped, true);
             }
           })
-          .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'complaints' }, () => scheduleCloudPull())
-          .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'complaints' }, () => scheduleCloudPull())
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'daily_records' }, () => scheduleCloudPull())
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'app_settings' }, () => scheduleCloudPull())
+          .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'complaints' }, () => scheduleCloudPull(true))
+          .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'complaints' }, () => scheduleCloudPull(true))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'daily_records' }, () => scheduleCloudPull(true))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'app_settings' }, () => scheduleCloudPull(true))
           .subscribe();
         startLiveFeedbackUpdates();
       }
 
-      let pullInFlight = null;
-      let lastCloudSnapshot = '';
       async function pullCloudData(silent = false) {
         if (!sbClient) return;
-        if (pullInFlight) return pullInFlight;
-        pullInFlight = (async () => {
         try {
           await pullCloudUsers();
           const { data: sessionData } = await sbClient.auth.getSession();
@@ -1348,18 +1343,10 @@
 
           setStorageBadge(anyCloudOk);
           startSupabaseRealtime();
-          const snap = `${state.length}:${deletedState.length}:${feedbackState.length}:${Object.keys(dailyByDate).length}:${state[0]?.id || ''}:${feedbackState[0]?.id || ''}`;
-          const changed = snap !== lastCloudSnapshot;
-          lastCloudSnapshot = snap;
-          if (!silent) render();
-          else if (currentUser && changed) renderActiveViewOnly();
+          if (!silent || currentUser) render();
         } catch (err) {
           setStorageBadge(false);
-        } finally {
-          pullInFlight = null;
         }
-        })();
-        return pullInFlight;
       }
 
       async function syncComplaintToCloud(item, isDeleted = false) {
@@ -1422,8 +1409,11 @@
         const url = getFeedbackShareUrl();
         const inp = document.getElementById('feedbackShareLink');
         const qr = document.getElementById('feedbackQrImg');
-        if (inp) inp.value = url;
-        if (qr) qr.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(url)}`;
+        if (inp && inp.value !== url) inp.value = url;
+        if (qr && lastQrUrl !== url) {
+          lastQrUrl = url;
+          qr.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(url)}`;
+        }
       }
 
       function compressImageFile(file, maxDim = 1280, quality = 0.78) {
@@ -1858,27 +1848,6 @@
         document.getElementById('execCriticalList').innerHTML = urgentList.length ? urgentList.map(x => `<div class="rank-item"><span><strong>${escapeHtml(x.branch)}</strong> — ${escapeHtml(x.customer)} (${escapeHtml(x.category)})</span><span class="pill warn">${escapeHtml(x.status)}</span></div>`).join('') : '<div style="color:var(--muted);font-size:.86rem;">لا توجد تنبيهات حرجة.</div>';
       }
 
-      let renderQueued = false;
-      function renderActiveViewOnly() {
-        if (renderQueued) return;
-        renderQueued = true;
-        requestAnimationFrame(() => {
-          renderQueued = false;
-          if (currentView === 'feedback') {
-            updateFeedbackShareUi();
-            renderFeedbackSection();
-            renderFeedbackBadge();
-          } else if (currentView === 'daily') {
-            renderDailyTables();
-          } else if (currentView === 'kpi') {
-            renderComplainsKpiView();
-          } else if (currentView === 'reports' || currentView === 'exec') {
-            renderAdvancedReportsAndExec();
-          } else {
-            render();
-          }
-        });
-      }
       function render() {
         const items = filteredItems(); updateCutoffBadge(); renderFeedbackBadge(); renderLiveBadge(); const windowHours = getEditWindowHours();
         const liveDateInput = document.getElementById('liveDateInput'), liveFromInput = document.getElementById('liveFromInput'), liveToInput = document.getElementById('liveToInput');
@@ -1931,18 +1900,23 @@
         }).join('') : '<tr><td colspan="11" style="color:var(--muted);padding:18px;">لا توجد شكاوى محذوفة مطابقة.</td></tr>';
 
         const total = state.length, closed = state.filter(x => x.status === 'مغلقة' || x.status === 'مقفله').length, openCount = total - closed;
-        const kpiHtml = `<div class="kpi"><span>إجمالي الشكاوى</span><strong>${total}</strong></div><div class="kpi"><span>قيد المتابعة / جديد</span><strong>${openCount}</strong></div><div class="kpi"><span>مغلقة</span><strong>${closed}</strong></div><div class="kpi"><span>نسبة الإغلاق</span><strong>${total ? Math.round((closed / total) * 100) : 0}%</strong></div>`;
-        document.getElementById('reportKpis').innerHTML = kpiHtml; document.getElementById('execKpis').innerHTML = kpiHtml;
-        const cats = {}, branchesMap = {}; state.forEach(x => { cats[x.category] = (cats[x.category] || 0) + 1; branchesMap[x.branch] = (branchesMap[x.branch] || 0) + 1; });
-        document.getElementById('categoryBars').innerHTML = renderBarRows(Object.entries(cats).sort((a, b) => b[1] - a[1]), total);
-        document.getElementById('branchBars').innerHTML = renderBarRows(Object.entries(branchesMap).sort((a, b) => b[1] - a[1]), total);
-        const orderBuckets = { 'تيك أواي / صالة (TA)': 0, 'دليفري (HD)': 0, 'شكوى فيدباك': 0, 'شكوى سوشيال ميديا': 0 };
-        state.forEach(x => { const ot = String(x.orderType || '').trim(); if (ot === 'TA' || ot.includes('TA') || ot.includes('تيك')) orderBuckets['تيك أواي / صالة (TA)']++; else if (ot.includes('فيدباك') || ot.toLowerCase().includes('feedback')) orderBuckets['شكوى فيدباك']++; else if (ot.includes('سوشيال') || ot.toLowerCase().includes('social')) orderBuckets['شكوى سوشيال ميديا']++; else orderBuckets['دليفري (HD)']++; });
-        document.getElementById('orderTypeBars').innerHTML = renderBarRows(Object.entries(orderBuckets).sort((a, b) => b[1] - a[1]), total);
-        renderAdvancedReportsAndExec(); renderFeedbackSection(); renderComplainsKpiView();
         document.getElementById('alertBanner').classList.toggle('hidden', openCount === 0);
-        if (currentView === 'live') { clearLiveBadge(); }
+
+        if (currentView === 'live') clearLiveBadge();
         else if (currentView === 'daily') renderDailyTables();
+        else if (currentView === 'feedback') renderFeedbackSection();
+        else if (currentView === 'kpi') renderComplainsKpiView();
+        else if (currentView === 'reports' || currentView === 'exec') {
+          const kpiHtml = `<div class="kpi"><span>إجمالي الشكاوى</span><strong>${total}</strong></div><div class="kpi"><span>قيد المتابعة / جديد</span><strong>${openCount}</strong></div><div class="kpi"><span>مغلقة</span><strong>${closed}</strong></div><div class="kpi"><span>نسبة الإغلاق</span><strong>${total ? Math.round((closed / total) * 100) : 0}%</strong></div>`;
+          document.getElementById('reportKpis').innerHTML = kpiHtml; document.getElementById('execKpis').innerHTML = kpiHtml;
+          const cats = {}, branchesMap = {}; state.forEach(x => { cats[x.category] = (cats[x.category] || 0) + 1; branchesMap[x.branch] = (branchesMap[x.branch] || 0) + 1; });
+          document.getElementById('categoryBars').innerHTML = renderBarRows(Object.entries(cats).sort((a, b) => b[1] - a[1]), total);
+          document.getElementById('branchBars').innerHTML = renderBarRows(Object.entries(branchesMap).sort((a, b) => b[1] - a[1]), total);
+          const orderBuckets = { 'تيك أواي / صالة (TA)': 0, 'دليفري (HD)': 0, 'شكوى فيدباك': 0, 'شكوى سوشيال ميديا': 0 };
+          state.forEach(x => { const ot = String(x.orderType || '').trim(); if (ot === 'TA' || ot.includes('TA') || ot.includes('تيك')) orderBuckets['تيك أواي / صالة (TA)']++; else if (ot.includes('فيدباك') || ot.toLowerCase().includes('feedback')) orderBuckets['شكوى فيدباك']++; else if (ot.includes('سوشيال') || ot.toLowerCase().includes('social')) orderBuckets['شكوى سوشيال ميديا']++; else orderBuckets['دليفري (HD)']++; });
+          document.getElementById('orderTypeBars').innerHTML = renderBarRows(Object.entries(orderBuckets).sort((a, b) => b[1] - a[1]), total);
+          renderAdvancedReportsAndExec();
+        }
       }
 
       window.markComplaintReceived = async (id) => {
@@ -2152,16 +2126,17 @@
         document.getElementById('pageTitle').textContent = titles[currentView];
         ALL_VIEWS.forEach(v => document.getElementById('view-' + v).classList.toggle('hidden', v !== currentView));
         if (currentView === 'daily') renderDailyTables();
-        else if (currentView === 'reports' || currentView === 'exec') renderAdvancedReportsAndExec();
-        else if (currentView === 'feedback') { clearFeedbackBadge(); await pullCloudData(true); renderFeedbackSection(); }
+        else if (currentView === 'reports' || currentView === 'exec') render();
+        else if (currentView === 'feedback') { clearFeedbackBadge(); renderFeedbackSection(); scheduleCloudPull(true); }
         else if (currentView === 'kpi') renderComplainsKpiView();
+        else if (currentView === 'live') clearLiveBadge();
       }));
 
-      const syncDailyModeUi = () => { const isRange = document.getElementById('modeRange').checked; dailyMode = isRange ? 'range' : 'single'; document.getElementById('singleDateWrap').classList.toggle('hidden', isRange); document.getElementById('rangeDatesWrap').classList.toggle('hidden', !isRange); renderDailyTables(); renderAdvancedReportsAndExec(); renderComplainsKpiView(); };
+      const syncDailyModeUi = () => { const isRange = document.getElementById('modeRange').checked; dailyMode = isRange ? 'range' : 'single'; document.getElementById('singleDateWrap').classList.toggle('hidden', isRange); document.getElementById('rangeDatesWrap').classList.toggle('hidden', !isRange); renderDailyTables(); };
       document.getElementById('modeSingle').addEventListener('change', syncDailyModeUi); document.getElementById('modeRange').addEventListener('change', syncDailyModeUi);
-      document.getElementById('dailyDate').addEventListener('change', (e) => { selectedDate = e.target.value || todayStr(); ensureDay(selectedDate); renderDailyTables(); renderAdvancedReportsAndExec(); renderComplainsKpiView(); });
-      document.getElementById('dailyFrom').addEventListener('change', (e) => { rangeFrom = e.target.value || todayStr(); renderDailyTables(); renderAdvancedReportsAndExec(); renderComplainsKpiView(); });
-      document.getElementById('dailyTo').addEventListener('change', (e) => { rangeTo = e.target.value || todayStr(); renderDailyTables(); renderAdvancedReportsAndExec(); renderComplainsKpiView(); });
+      document.getElementById('dailyDate').addEventListener('change', (e) => { selectedDate = e.target.value || todayStr(); ensureDay(selectedDate); renderDailyTables(); });
+      document.getElementById('dailyFrom').addEventListener('change', (e) => { rangeFrom = e.target.value || todayStr(); renderDailyTables(); });
+      document.getElementById('dailyTo').addEventListener('change', (e) => { rangeTo = e.target.value || todayStr(); renderDailyTables(); });
 
       const openNew = () => {
         document.getElementById('complaintForm').reset(); document.getElementById('editId').value = ''; document.getElementById('editTime').value = '';
@@ -2261,22 +2236,22 @@
       document.getElementById('editUserForm').addEventListener('submit', (e) => { e.preventDefault(); const id = Number(document.getElementById('euId').value || 0), u = users.find(x => x.id === id); if (!u) return; const name = document.getElementById('euName').value.trim(), email = normalizeUsername(document.getElementById('euEmail').value), newPass = document.getElementById('euPass').value.trim(), branchScope = document.getElementById('euBranchScope').value, views = Array.from(document.querySelectorAll('.eu-view:checked')).map(el => el.value); const updated = { ...u, name, email, pass: newPass ? newPass : u.pass, branchScope, views, perms: { create: document.getElementById('euCanCreate').checked, edit: document.getElementById('euCanEdit').checked, delete: document.getElementById('euCanDelete').checked, export: document.getElementById('euCanExport').checked, settings: u.role === 'admin' ? true : document.getElementById('euCanSettings').checked, receive: document.getElementById('euCanReceive').checked } }; users = users.map(x => x.id === id ? updated : x); saveUsers(); renderUsersTable(); if (currentUser && currentUser.id === id) { applyUserPermissions(updated); render(); } document.getElementById('editUserModal').classList.add('hidden'); alert('تم حفظ تعديلات المستخدم والصلاحيات!'); });
       document.getElementById('toggleLiveClearBtn')?.addEventListener('click', () => { if (getEffectiveLiveCutoff()?.ts) clearLiveCutoffNow(); else setLiveCutoffToNow(); });
 
-      mountLogos(); applyFontStyle(settings.fontStyle); renderFeedbackBadge(); renderLiveBadge();
+      mountLogos(); applyFontStyle(settings.fontStyle); updateFeedbackShareUi(); renderFeedbackBadge(); renderLiveBadge();
       const params = new URLSearchParams(window.location.search);
       if (params.get('feedback') === '1' || window.location.hash === '#feedback') showCustomerFeedbackPortal();
 
-      setTimeout(async () => {
+      (async () => {
         if (!sbClient) return;
         try {
+          await pullCloudUsers();
           const { data } = await sbClient.auth.getSession();
           if (data?.session?.user) {
             setStorageBadge(true);
-            await pullCloudUsers();
             startSupabaseRealtime();
             await pullCloudData(true);
           }
         } catch (e) {}
-      }, 120);
+      })();
     </script>
   </body>
 </html>
