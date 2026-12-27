@@ -1117,6 +1117,13 @@
         };
       }
 
+      function mergeById(cloudList, localList) {
+        const map = new Map();
+        (Array.isArray(localList) ? localList : []).forEach(item => { if (item && item.id != null) map.set(Number(item.id), item); });
+        (Array.isArray(cloudList) ? cloudList : []).forEach(item => { if (item && item.id != null) map.set(Number(item.id), item); });
+        return Array.from(map.values()).sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+      }
+
       let realtimeStarted = false;
       function startSupabaseRealtime() {
         if (!sbClient || realtimeStarted) return;
@@ -1135,35 +1142,42 @@
         try {
           await pullCloudUsers();
           const { data: sessionData } = await sbClient.auth.getSession();
-          if (!sessionData?.session) return;
+          const hasAuthSession = !!sessionData?.session;
 
           const [compRes, fbRes, dailyRes] = await Promise.all([
             sbClient.from('complaints').select('*').order('id', { ascending: false }),
             sbClient.from('customer_feedback').select('*').order('id', { ascending: false }),
-            sbClient.from('daily_records').select('*')
+            hasAuthSession ? sbClient.from('daily_records').select('*') : Promise.resolve({ data: null, error: null })
           ]);
 
-          if (compRes.error || fbRes.error || dailyRes.error) {
-            setStorageBadge(false);
-            return;
+          let anyCloudOk = false;
+
+          if (!compRes.error && Array.isArray(compRes.data)) {
+            anyCloudOk = true;
+            const cloudActive = compRes.data.filter(r => !r.is_deleted).map(mapDbToComplaint);
+            const cloudDeleted = compRes.data.filter(r => !!r.is_deleted).map(mapDbToComplaint);
+            state = hasAuthSession ? cloudActive : mergeById(cloudActive, state);
+            deletedState = hasAuthSession ? cloudDeleted : mergeById(cloudDeleted, deletedState);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            localStorage.setItem(DELETED_KEY, JSON.stringify(deletedState));
           }
 
-          const allComp = Array.isArray(compRes.data) ? compRes.data : [];
-          state = allComp.filter(r => !r.is_deleted).map(mapDbToComplaint);
-          deletedState = allComp.filter(r => !!r.is_deleted).map(mapDbToComplaint);
-          feedbackState = Array.isArray(fbRes.data) ? fbRes.data.map(mapDbToFeedback) : [];
+          if (!fbRes.error && Array.isArray(fbRes.data)) {
+            anyCloudOk = true;
+            const cloudFb = fbRes.data.map(mapDbToFeedback);
+            feedbackState = hasAuthSession ? cloudFb : mergeById(cloudFb, feedbackState);
+            localStorage.setItem(FEEDBACK_KEY, JSON.stringify(feedbackState));
+          }
 
-          if (Array.isArray(dailyRes.data)) {
+          if (dailyRes && !dailyRes.error && Array.isArray(dailyRes.data)) {
+            anyCloudOk = true;
             const nextDaily = {};
             dailyRes.data.forEach(r => { if (r.date) nextDaily[r.date] = normalizeDayRecord(r.data); });
             dailyByDate = nextDaily;
+            localStorage.setItem(DAILY_BY_DATE_KEY, JSON.stringify(dailyByDate));
           }
 
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-          localStorage.setItem(DELETED_KEY, JSON.stringify(deletedState));
-          localStorage.setItem(FEEDBACK_KEY, JSON.stringify(feedbackState));
-          localStorage.setItem(DAILY_BY_DATE_KEY, JSON.stringify(dailyByDate));
-          setStorageBadge(true);
+          setStorageBadge(anyCloudOk);
           startSupabaseRealtime();
           if (!silent) render();
           else if (currentUser) render();
@@ -1173,26 +1187,29 @@
       }
 
       async function syncComplaintToCloud(item, isDeleted = false) {
-        if (!sbClient || !cloudConnected) return;
+        if (!sbClient) return;
         try { await sbClient.from('complaints').upsert(mapComplaintToDb(item, isDeleted), { onConflict: 'id' }); } catch (e) {}
       }
       async function deleteComplaintPermanentFromCloud(id) {
-        if (!sbClient || !cloudConnected) return;
+        if (!sbClient) return;
         try { await sbClient.from('complaints').delete().eq('id', id); } catch (e) {}
       }
       async function syncFeedbackToCloud(item) {
-        if (!sbClient) return;
+        if (!sbClient) return { ok: false, error: 'no_client' };
         try {
           const { error } = await sbClient.from('customer_feedback').upsert(mapFeedbackToDb(item), { onConflict: 'id' });
-          if (error) console.warn('feedback sync error:', error.message);
-        } catch (e) {}
+          if (error) return { ok: false, error: error.message };
+          return { ok: true };
+        } catch (e) {
+          return { ok: false, error: e?.message || 'network_error' };
+        }
       }
       async function deleteFeedbackFromCloud(id) {
         if (!sbClient) return;
         try { await sbClient.from('customer_feedback').delete().eq('id', id); } catch (e) {}
       }
       async function syncDailyToCloud(dateKey) {
-        if (!sbClient || !cloudConnected) return;
+        if (!sbClient) return;
         try { await sbClient.from('daily_records').upsert({ date: dateKey, data: normalizeDayRecord(dailyByDate[dateKey]), updated_at: new Date().toISOString() }, { onConflict: 'date' }); } catch (e) {}
       }
 
@@ -1853,6 +1870,7 @@
         const matched = users.find(u => normalizeUsername(u.email) === username && u.pass === pass);
         if (!matched) { alert('بيانات الدخول غير صحيحة'); return; }
         finishLogin(matched, false);
+        await pullCloudData(false);
       };
 
       document.querySelectorAll('.sev-filter-btn').forEach(btn => btn.addEventListener('click', () => { liveSeverityFilter = btn.dataset.severity || 'all'; render(); }));
@@ -1889,8 +1907,20 @@
       document.getElementById('customerFeedbackForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         const item = { id: Date.now(), date: todayStr(), time: nowTimeStr(), customer: document.getElementById('cfName').value.trim(), phone: document.getElementById('cfPhone').value.trim(), branch: document.getElementById('cfBranch').value, rating: Number(document.getElementById('cfRating').value || 5), comment: document.getElementById('cfComment').value.trim(), status: 'جديد', followupNotes: '', followedBy: '', followupAt: '' };
-        feedbackState.unshift(item); saveAll(); await syncFeedbackToCloud(item);
-        document.getElementById('customerFeedbackForm').reset(); document.getElementById('cfSuccessBox').classList.remove('hidden');
+        feedbackState.unshift(item); saveAll();
+        const syncRes = await syncFeedbackToCloud(item);
+        document.getElementById('customerFeedbackForm').reset();
+        const box = document.getElementById('cfSuccessBox');
+        if (syncRes && syncRes.ok === false && syncRes.error !== 'no_client') {
+          box.style.background = '#fef3c7';
+          box.style.color = '#92400e';
+          box.textContent = 'تم حفظ رأيك محلياً، لكن تعذر رفعه للسحابة: ' + syncRes.error;
+        } else {
+          box.style.background = '#dcfce7';
+          box.style.color = '#15803d';
+          box.textContent = 'تم استلام رأيك بنجاح، شكراً لتواصلك مع أرابياتا!';
+        }
+        box.classList.remove('hidden');
       });
 
       document.getElementById('feedbackFollowupForm').addEventListener('submit', async (e) => {
