@@ -375,7 +375,6 @@
         <div id="cfSuccessBox" class="hidden" style="margin-top:14px;padding:12px;border-radius:12px;background:#dcfce7;color:#15803d;font-weight:700;font-size:.88rem;">
           تم استلام رأيك بنجاح، شكراً لتواصلك مع أرابياتا!
         </div>
-        <div style="margin-top:14px;"><button type="button" class="btn secondary" id="backToStaffLoginBtn" style="width:100%;font-size:.82rem;">دخول الإدارة والموظفين</button></div>
       </form>
     </section>
 
@@ -467,6 +466,7 @@
                 <input id="feedbackShareLink" readonly style="flex:1;min-width:240px;padding:8px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:.84rem;" />
                 <button type="button" class="btn secondary" id="copyFeedbackLinkBtn">نسخ الرابط</button>
                 <button type="button" class="btn info" id="previewFeedbackPortalBtn">فتح نموذج العميل</button>
+                <button type="button" class="btn ok" id="refreshFeedbackBtn">تحديث الآراء</button>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                 <select id="feedbackStatusFilter" style="padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);">
@@ -904,7 +904,45 @@
       const defaultUsers = [{ id: 1, name: 'المدير العام', email: 'admin', pass: '191990', branchScope: 'all', role: 'admin', views: [...ALL_VIEWS], perms: { create: true, edit: true, delete: true, export: true, settings: true, receive: true } }];
 
       let users = [], currentUser = null;
-      function saveUsers() { try { localStorage.setItem(USERS_KEY, JSON.stringify(users)); broadcastSync('users'); } catch (e) {} }
+
+      async function syncUsersToCloud(list) {
+        if (!sbClient) return;
+        try {
+          const { data: sessionData } = await sbClient.auth.getSession();
+          if (!sessionData?.session) return;
+          await sbClient.from('app_settings').upsert({
+            id: 'users_list',
+            data: { users: Array.isArray(list) ? list : users },
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'id' });
+        } catch (e) {}
+      }
+
+      async function pullCloudUsers() {
+        if (!sbClient) return;
+        try {
+          const { data } = await sbClient.from('app_settings').select('data').eq('id', 'users_list').maybeSingle();
+          const cloudUsers = data?.data?.users;
+          if (Array.isArray(cloudUsers) && cloudUsers.length) {
+            const byKey = new Map();
+            [...cloudUsers, ...users].forEach(u => {
+              if (!u) return;
+              const k = normalizeUsername(u.email || u.id);
+              const existing = byKey.get(k);
+              if (!existing || (u.id && existing.id && Number(u.id) >= Number(existing.id))) {
+                byKey.set(k, u);
+              }
+            });
+            users = Array.from(byKey.values());
+            try { localStorage.setItem(USERS_KEY, JSON.stringify(users)); } catch (e) {}
+          }
+        } catch (e) {}
+      }
+
+      function saveUsers() {
+        try { localStorage.setItem(USERS_KEY, JSON.stringify(users)); broadcastSync('users'); } catch (e) {}
+        syncUsersToCloud(users);
+      }
 
       const escapeHtml = (val) => String(val ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
       const getStatusMeta = (status) => {
@@ -990,7 +1028,7 @@
       if (!dailyByDate || typeof dailyByDate !== 'object') { dailyByDate = {}; const legacy = safeParse(LEGACY_DAILY_KEY, null); if (legacy) dailyByDate[todayStr()] = normalizeDayRecord(legacy); }
       users = safeParse(USERS_KEY, defaultUsers); if (!Array.isArray(users) || !users.length) users = defaultUsers;
       users = users.map(u => (u && u.role === 'admin' && normalizeUsername(u.email) === 'admin@arabiata.local') ? { ...u, email: 'admin' } : u);
-      saveUsers();
+      try { localStorage.setItem(USERS_KEY, JSON.stringify(users)); } catch (e) {}
 
       let currentView = 'live', dailyMode = 'single', selectedDate = todayStr(), rangeFrom = todayStr(), rangeTo = todayStr();
       let liveFilterMode = 'day', liveSeverityFilter = 'all';
@@ -1088,12 +1126,14 @@
           .on('postgres_changes', { event: '*', schema: 'public', table: 'complaints' }, () => pullCloudData(true))
           .on('postgres_changes', { event: '*', schema: 'public', table: 'customer_feedback' }, () => pullCloudData(true))
           .on('postgres_changes', { event: '*', schema: 'public', table: 'daily_records' }, () => pullCloudData(true))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'app_settings' }, () => pullCloudData(true))
           .subscribe();
       }
 
       async function pullCloudData(silent = false) {
         if (!sbClient) return;
         try {
+          await pullCloudUsers();
           const { data: sessionData } = await sbClient.auth.getSession();
           if (!sessionData?.session) return;
 
@@ -1142,10 +1182,13 @@
       }
       async function syncFeedbackToCloud(item) {
         if (!sbClient) return;
-        try { await sbClient.from('customer_feedback').upsert(mapFeedbackToDb(item), { onConflict: 'id' }); } catch (e) {}
+        try {
+          const { error } = await sbClient.from('customer_feedback').upsert(mapFeedbackToDb(item), { onConflict: 'id' });
+          if (error) console.warn('feedback sync error:', error.message);
+        } catch (e) {}
       }
       async function deleteFeedbackFromCloud(id) {
-        if (!sbClient || !cloudConnected) return;
+        if (!sbClient) return;
         try { await sbClient.from('customer_feedback').delete().eq('id', id); } catch (e) {}
       }
       async function syncDailyToCloud(dateKey) {
@@ -1806,8 +1849,9 @@
           } catch (e) {}
         }
 
+        await pullCloudUsers();
         const matched = users.find(u => normalizeUsername(u.email) === username && u.pass === pass);
-        if (!matched) { alert('بيانات الدخول غير صحيحة (استخدم بريد Supabase Auth أو الحساب المحلي)'); return; }
+        if (!matched) { alert('بيانات الدخول غير صحيحة'); return; }
         finishLogin(matched, false);
       };
 
@@ -1833,8 +1877,8 @@
       document.getElementById('liveAllDaysBtn').addEventListener('click', () => { liveFilterMode = 'all'; render(); });
 
       document.getElementById('openCustomerPortalFromLogin').addEventListener('click', showCustomerFeedbackPortal);
-      document.getElementById('backToStaffLoginBtn').addEventListener('click', hideCustomerFeedbackPortal);
       document.getElementById('previewFeedbackPortalBtn').addEventListener('click', showCustomerFeedbackPortal);
+      document.getElementById('refreshFeedbackBtn').addEventListener('click', async () => { await pullCloudData(false); renderFeedbackSection(); });
       document.getElementById('copyFeedbackLinkBtn').addEventListener('click', () => { navigator.clipboard?.writeText(document.getElementById('feedbackShareLink').value).catch(() => {}); alert('تم نسخ رابط آراء العملاء!'); });
       document.getElementById('feedbackStatusFilter').addEventListener('change', renderFeedbackSection);
       document.getElementById('feedbackFromDate').addEventListener('change', (e) => { feedbackAllMode = false; feedbackFrom = e.target.value || monthStartStr(); renderFeedbackSection(); });
@@ -1871,12 +1915,12 @@
         const appEl = document.getElementById('appShell'); if (appEl) { appEl.style.display = ''; appEl.classList.add('hidden'); }
         document.getElementById('fabBtn').classList.add('hidden'); document.getElementById('loginScreen').classList.remove('hidden');
       });
-      document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => {
+      document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', async () => {
         document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active')); btn.classList.add('active'); currentView = btn.dataset.view;
         const titles = { live: 'البث الحي للبلاغات', feedback: 'آراء العملاء', daily: 'يومية الأوردرات — Call Center Daily Summary', archive: 'الأرشيف المحلي', deleted: 'الشكاوى المحذوفة', reports: 'تقارير الكفاءة', kpi: 'Complains KPI', exec: 'الإدارة العليا' };
         document.getElementById('pageTitle').textContent = titles[currentView];
         ALL_VIEWS.forEach(v => document.getElementById('view-' + v).classList.toggle('hidden', v !== currentView));
-        if (currentView === 'daily') renderDailyTables(); else if (currentView === 'reports' || currentView === 'exec') renderAdvancedReportsAndExec(); else if (currentView === 'feedback') renderFeedbackSection(); else if (currentView === 'kpi') renderComplainsKpiView();
+        if (currentView === 'daily') renderDailyTables(); else if (currentView === 'reports' || currentView === 'exec') renderAdvancedReportsAndExec(); else if (currentView === 'feedback') { await pullCloudData(true); renderFeedbackSection(); } else if (currentView === 'kpi') renderComplainsKpiView();
       }));
 
       const syncDailyModeUi = () => { const isRange = document.getElementById('modeRange').checked; dailyMode = isRange ? 'range' : 'single'; document.getElementById('singleDateWrap').classList.toggle('hidden', isRange); document.getElementById('rangeDatesWrap').classList.toggle('hidden', !isRange); renderDailyTables(); renderAdvancedReportsAndExec(); renderComplainsKpiView(); };
@@ -1923,7 +1967,8 @@
       document.getElementById('saveDailyBtn').addEventListener('click', async () => { ensureDay(selectedDate); saveAll(); await syncDailyToCloud(selectedDate); alert(`تم حفظ يومية الأوردرات ليوم ${selectedDate}.`); });
       document.getElementById('exportDailyCsvBtn').addEventListener('click', () => { const rec = getActiveDailyRecord(), header = ['Store','Sales','TC','AV_Ch',...AGGREGATORS,'TOT_Agg','Cancel_Num','Cancel_Val'].join(',') + '\n', rows = BRANCHES.map(b => { const s = rec.sales[b], av = s.tc ? (s.sales / s.tc).toFixed(0) : 0, totAgg = AGGREGATORS.reduce((acc, ag) => acc + Number(s[ag] || 0), 0), c = rec.cancel[b]; return [`"${b}"`, s.sales, s.tc, av, ...AGGREGATORS.map(ag => s[ag]), totAgg, c.num, c.val].join(','); }).join('\n'); const blob = new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8;' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `arabiata-daily-${selectedDate}.csv`; a.click(); });
 
-      document.getElementById('openSettingsBtn').addEventListener('click', () => {
+      document.getElementById('openSettingsBtn').addEventListener('click', async () => {
+        await pullCloudUsers();
         document.getElementById('fontStyleSelect').value = settings.fontStyle || 'system';
         const winInp = document.getElementById('editWindowHoursInput'); if (winInp) { winInp.value = getEditWindowHours(); winInp.disabled = !(currentUser?.role === 'admin' || currentUser?.branchScope === 'all'); }
         document.getElementById('waNumbersGrid').innerHTML = BRANCHES.map(b => `<div class="field" style="margin-bottom:6px;"><label style="font-size:.78rem;">${escapeHtml(b)}</label><input class="wa-input" data-branch="${escapeHtml(b)}" value="${escapeHtml(settings.waNumbers?.[b] || '')}" placeholder="01xxxxxxxxx" /></div>`).join('');
@@ -1933,11 +1978,11 @@
       });
       document.getElementById('fontStyleSelect').addEventListener('change', (e) => applyFontStyle(e.target.value));
       ['closeSettingsBtn','cancelSettingsBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => { applyFontStyle(settings.fontStyle); document.getElementById('settingsModal').classList.add('hidden'); }));
-      document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+      document.getElementById('saveSettingsBtn').addEventListener('click', async () => {
         if (!settings.waNumbers) settings.waNumbers = {}; settings.fontStyle = document.getElementById('fontStyleSelect').value || 'system'; applyFontStyle(settings.fontStyle);
         if (currentUser?.role === 'admin' || currentUser?.branchScope === 'all') { const rawHours = Number(document.getElementById('editWindowHoursInput')?.value); settings.editWindowHours = (!Number.isNaN(rawHours) && rawHours >= 0) ? rawHours : 5; }
         document.querySelectorAll('.wa-input').forEach(inp => { settings.waNumbers[inp.dataset.branch] = inp.value.trim(); });
-        saveAll(); render(); document.getElementById('settingsModal').classList.add('hidden');
+        saveAll(); await syncUsersToCloud(users); render(); document.getElementById('settingsModal').classList.add('hidden');
       });
 
       document.getElementById('csvFileInput')?.addEventListener('change', (e) => {
@@ -1984,6 +2029,7 @@
       (async () => {
         if (!sbClient) return;
         try {
+          await pullCloudUsers();
           const { data } = await sbClient.auth.getSession();
           if (data?.session?.user) {
             setStorageBadge(true);
