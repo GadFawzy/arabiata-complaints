@@ -161,15 +161,14 @@
       .card.status-closed { border-right: 4px solid #16a34a; }
 
       @keyframes criticalPulse {
-        0%, 100% { box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.35); }
-        50% { box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.55); }
+        0%, 100% { box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.35), 0 12px 28px rgba(185, 28, 28, 0.24); }
+        50% { box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.55), 0 14px 34px rgba(185, 28, 28, 0.36); }
       }
       .card.severity-critical {
         border: 2px solid #dc2626 !important;
         border-right: 6px solid #b91c1c !important;
         background: linear-gradient(180deg, rgba(254, 226, 226, 0.42), var(--surface) 45%);
-        animation: criticalPulse 2.8s ease-in-out infinite;
-        will-change: box-shadow;
+        animation: criticalPulse 2.4s ease-in-out infinite;
       }
       body.dark .card.severity-critical {
         background: linear-gradient(180deg, rgba(185, 28, 28, 0.24), var(--surface) 50%);
@@ -416,10 +415,7 @@
         <button class="btn secondary" id="themeToggle">الوضع الليلي</button>
         <button class="btn secondary" id="openSettingsBtn">الإعدادات / الخط والواتساب</button>
 
-        <button class="nav-btn active" data-view="live">
-          <span>البث المباشر</span>
-          <span class="nav-badge hidden" id="live-badge">0</span>
-        </button>
+        <button class="nav-btn active" data-view="live"><span>البث المباشر</span></button>
         <button class="nav-btn" id="tab-feedback" data-view="feedback">
           <span>آراء العملاء</span>
           <span class="nav-badge hidden" id="feedback-badge">0</span>
@@ -712,7 +708,6 @@
           </div>
           <div class="field"><label>نوع الشكوى *</label><select id="fCategory"></select></div>
           <div class="field"><label>Severity *</label><select id="fSeverity"><option value="Non-Critical" selected>Non-Critical</option><option value="Critical">Critical</option></select></div>
-          <div class="field"><label>متلقى الشكوى</label><input id="fReceiver" placeholder="مثال: أ/ سارة - خدمة العملاء" /></div>
           <div class="field"><label>الحالة *</label><select id="fStatus"><option>جديد</option><option>قيد المتابعة</option><option>مغلقة</option></select></div>
           <div class="field"><label>تاريخ الطلب</label><input type="date" id="fOrderDate" /></div>
           <div class="field"><label>وقت الطلب</label><input type="time" id="fOrderTime" /></div>
@@ -1059,48 +1054,6 @@
 
       /* ==== تنبيه واستماع آراء العملاء التلقائي ==== */
       let unreadFeedbackCount = 0;
-      let unreadLiveCount = 0;
-      let pullCloudTimer = null;
-      let lastQrUrl = '';
-
-      function scheduleCloudPull(silent = true) {
-        clearTimeout(pullCloudTimer);
-        pullCloudTimer = setTimeout(() => pullCloudData(silent), 250);
-      }
-
-      function renderLiveBadge() {
-        const badge = document.getElementById('live-badge');
-        if (!badge) return;
-        if (unreadLiveCount > 0) {
-          badge.textContent = String(unreadLiveCount);
-          badge.classList.remove('hidden');
-        } else {
-          badge.textContent = '0';
-          badge.classList.add('hidden');
-        }
-      }
-
-      function isLiveTabActive() {
-        return currentView === 'live' && document.visibilityState === 'visible';
-      }
-
-      function clearLiveBadge() {
-        unreadLiveCount = 0;
-        renderLiveBadge();
-      }
-
-      function showNewComplaintToast(item, playSound = true) {
-        if (playSound) playFeedbackAlertSound();
-        const stack = document.getElementById('branchToastStack');
-        if (!stack) return;
-        const sev = normalizeSeverity(item?.severity);
-        const card = document.createElement('div');
-        card.className = 'toast-card';
-        card.innerHTML = `<div class="toast-head"><span><span class="bell-anim">🚨</span> تنبيه للفرع: شكوى جديدة</span><button type="button" class="btn secondary" style="padding:2px 7px;font-size:.72rem;">✕</button></div><div><strong>فرع ${escapeHtml(item?.branch || '')}</strong> • ${escapeHtml(item?.category || '')} ${sev === 'Critical' ? '<span class="severity-badge critical">● Critical</span>' : ''}</div><div style="font-size:.82rem;">العميل: <strong>${escapeHtml(item?.customer || '')}</strong> • المتلقى: <strong>${escapeHtml(item?.complaintReceiver || '—')}</strong></div><div style="color:var(--muted);font-size:.8rem;">${escapeHtml(item?.notes || '')}</div>`;
-        card.querySelector('button').addEventListener('click', () => card.remove());
-        stack.appendChild(card);
-        setTimeout(() => card.remove(), 8000);
-      }
       let feedbackRealtimeChannel = null;
       let feedbackFallbackTimer = null;
 
@@ -1116,21 +1069,18 @@
         }
       }
 
-      let sharedAudioCtx = null;
       function playFeedbackAlertSound() {
         try {
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
-          if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume();
-          const osc = sharedAudioCtx.createOscillator();
-          const gain = sharedAudioCtx.createGain();
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
           osc.type = 'sine';
           osc.frequency.value = 880;
           gain.gain.value = 0.08;
           osc.connect(gain);
-          gain.connect(sharedAudioCtx.destination);
+          gain.connect(ctx.destination);
           osc.start();
-          osc.stop(sharedAudioCtx.currentTime + 0.18);
+          osc.stop(ctx.currentTime + 0.18);
         } catch (_) {}
       }
 
@@ -1170,7 +1120,6 @@
           order_time: item.orderTime || '',
           action: item.action || '',
           notified_person: item.notifiedPerson || '',
-          complaint_receiver: item.complaintReceiver || '',
           notes: item.notes || '',
           image: item.image || '',
           received: !!item.received,
@@ -1195,7 +1144,6 @@
           orderTime: row.order_time || '',
           action: row.action || '',
           notifiedPerson: row.notified_person || '',
-          complaintReceiver: row.complaint_receiver || row.complaintReceiver || '',
           notes: row.notes || '',
           image: row.image || '',
           received: !!row.received,
@@ -1244,14 +1192,18 @@
       }
 
       async function startLiveFeedbackUpdates() {
-        if (!sbClient || feedbackRealtimeChannel) return;
+        if (!sbClient) return;
+        if (feedbackRealtimeChannel) {
+          try { await sbClient.removeChannel(feedbackRealtimeChannel); } catch (_) {}
+          feedbackRealtimeChannel = null;
+        }
         feedbackRealtimeChannel = sbClient
           .channel('realtime-customer-feedback')
           .on(
             'postgres_changes',
             { event: 'INSERT', schema: 'public', table: 'customer_feedback' },
-            (payload) => {
-              scheduleCloudPull(true);
+            async (payload) => {
+              await pullCloudData(true);
               if (!isFeedbackTabActive()) {
                 unreadFeedbackCount += 1;
                 renderFeedbackBadge();
@@ -1263,7 +1215,9 @@
           .on(
             'postgres_changes',
             { event: 'UPDATE', schema: 'public', table: 'customer_feedback' },
-            () => scheduleCloudPull(true)
+            async () => {
+              await pullCloudData(true);
+            }
           )
           .subscribe();
 
@@ -1272,7 +1226,7 @@
           if (document.visibilityState === 'visible' && currentUser) {
             pullCloudData(true);
           }
-        }, 45000);
+        }, 30000);
       }
 
       let realtimeStarted = false;
@@ -1281,22 +1235,9 @@
         realtimeStarted = true;
         sbClient
           .channel('arabiata-realtime')
-          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'complaints' }, (payload) => {
-            scheduleCloudPull(true);
-            const row = payload?.new;
-            if (!row || row.is_deleted) return;
-            const mapped = mapDbToComplaint(row);
-            const matchesScope = !currentUser || currentUser.branchScope === 'all' || normalizeBranchName(currentUser.branchScope) === normalizeBranchName(mapped.branch);
-            if (matchesScope && !isLiveTabActive()) {
-              unreadLiveCount += 1;
-              renderLiveBadge();
-              showNewComplaintToast(mapped, true);
-            }
-          })
-          .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'complaints' }, () => scheduleCloudPull(true))
-          .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'complaints' }, () => scheduleCloudPull(true))
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'daily_records' }, () => scheduleCloudPull(true))
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'app_settings' }, () => scheduleCloudPull(true))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'complaints' }, () => pullCloudData(true))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'daily_records' }, () => pullCloudData(true))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'app_settings' }, () => pullCloudData(true))
           .subscribe();
         startLiveFeedbackUpdates();
       }
@@ -1343,7 +1284,8 @@
 
           setStorageBadge(anyCloudOk);
           startSupabaseRealtime();
-          if (!silent || currentUser) render();
+          if (!silent) render();
+          else if (currentUser) render();
         } catch (err) {
           setStorageBadge(false);
         }
@@ -1409,11 +1351,8 @@
         const url = getFeedbackShareUrl();
         const inp = document.getElementById('feedbackShareLink');
         const qr = document.getElementById('feedbackQrImg');
-        if (inp && inp.value !== url) inp.value = url;
-        if (qr && lastQrUrl !== url) {
-          lastQrUrl = url;
-          qr.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(url)}`;
-        }
+        if (inp) inp.value = url;
+        if (qr) qr.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(url)}`;
       }
 
       function compressImageFile(file, maxDim = 1280, quality = 0.78) {
@@ -1517,19 +1456,7 @@
         if (currentUser) { const refreshed = users.find(u => u.id === currentUser.id); if (refreshed) currentUser = refreshed; render(); }
       }
       window.addEventListener('storage', (e) => { if ([STORAGE_KEY, DELETED_KEY, FEEDBACK_KEY, USERS_KEY, SETTINGS_KEY, 'arabiata_last_sync_v1'].includes(e.key)) reloadFromStorageAndRender(); });
-      if (syncChannel) syncChannel.onmessage = (ev) => {
-        const msg = ev?.data;
-        reloadFromStorageAndRender();
-        if (msg?.reason === 'new_complaint' && msg?.item) {
-          const mapped = msg.item;
-          const matchesScope = !currentUser || currentUser.branchScope === 'all' || normalizeBranchName(currentUser.branchScope) === normalizeBranchName(mapped.branch);
-          if (matchesScope && !isLiveTabActive()) {
-            unreadLiveCount += 1;
-            renderLiveBadge();
-            showNewComplaintToast(mapped, true);
-          }
-        }
-      };
+      if (syncChannel) syncChannel.onmessage = () => reloadFromStorageAndRender();
 
       function saveAll() {
         try {
@@ -1650,7 +1577,7 @@
         if (!branchNum) { alert(`من فضلك أضف رقم واتساب فرع "${item.branch}" من زر الإعدادات أولاً.`); return; }
         const sev = normalizeSeverity(item.severity);
         const sevLine = sev === 'Critical' ? '🔴 *Severity:* ● Critical' : '⚪ *Severity:* Non-Critical';
-        const msg = [`🚨 *شكوى جديدة - أرابياتا (arabiata)*`, sevLine, `📍 *الفرع:* ${item.branch}`, `🎧 *متلقى الشكوى:* ${item.complaintReceiver || 'غير محدد'}`, `👤 *العميل:* ${item.customer}`, `📞 *رقم التليفون:* ${item.phone}`, `🧾 *نوع الأوردر:* ${item.orderType}`, `🏷️ *التصنيف:* ${item.category}`, `📅 *التاريخ:* ${item.date}`, `📝 *التفاصيل:* ${item.notes}`, `🛠️ *الإجراء:* ${item.action || 'لم يتم تحديد إجراء بعد'}`].join('\n');
+        const msg = [`🚨 *شكوى جديدة - أرابياتا (arabiata)*`, sevLine, `📍 *الفرع:* ${item.branch}`, `👤 *العميل:* ${item.customer}`, `📞 *رقم التليفون:* ${item.phone}`, `🧾 *نوع الأوردر:* ${item.orderType}`, `🏷️ *التصنيف:* ${item.category}`, `📅 *التاريخ:* ${item.date}`, `📝 *التفاصيل:* ${item.notes}`, `🛠️ *الإجراء:* ${item.action || 'لم يتم تحديد إجراء بعد'}`].join('\n');
         window.open(`https://wa.me/${branchNum}?text=${encodeURIComponent(msg)}`, '_blank');
       };
       window.sendWhatsAppById = (id) => { const item = state.find(x => x.id === id) || deletedState.find(x => x.id === id); if (item) sendWhatsApp(item); };
@@ -1849,7 +1776,7 @@
       }
 
       function render() {
-        const items = filteredItems(); updateCutoffBadge(); renderFeedbackBadge(); renderLiveBadge(); const windowHours = getEditWindowHours();
+        const items = filteredItems(); updateCutoffBadge(); renderFeedbackBadge(); const windowHours = getEditWindowHours();
         const liveDateInput = document.getElementById('liveDateInput'), liveFromInput = document.getElementById('liveFromInput'), liveToInput = document.getElementById('liveToInput');
         if (liveDateInput && liveDateInput.value !== liveFilterDate) liveDateInput.value = liveFilterDate;
         if (liveFromInput && liveFromInput.value !== liveRangeFrom) liveFromInput.value = liveRangeFrom;
@@ -1881,7 +1808,7 @@
           const repeatCount = getRepeatCountForItem(x);
           const repeatBadgeHtml = repeatCount > 0 ? `<button type="button" class="repeat-badge" onclick="editItem(${x.id})" title="عرض سجل شكاوى العميل السابقة">⚠️ متكرر (${repeatCount + 1})</button>` : '';
           const severityBadgeHtml = isCritical ? `<span class="severity-badge critical">● Critical</span>` : `<span class="severity-badge non-critical">Non-Critical</span>`;
-          return `<article class="card ${meta.cardClass} ${isCritical ? 'severity-critical' : ''}"><div class="card-top"><strong>${escapeHtml(x.customer)}</strong><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">${severityBadgeHtml}${repeatBadgeHtml}<span class="pill ${meta.pillClass}">${escapeHtml(normalizedStatus)}</span></div></div><div style="font-size:.84rem;color:var(--muted);">${escapeHtml(x.phone)} • <strong>${escapeHtml(x.branch)}</strong> • ${escapeHtml(x.orderType)}${x.complaintReceiver ? ` • <span>متلقى الشكوى: <strong>${escapeHtml(x.complaintReceiver)}</strong></span>` : ''}</div><div><strong>${escapeHtml(x.category)}:</strong> ${escapeHtml(x.notes)}</div>${x.image ? `<img class="complaint-thumb" src="${x.image}" alt="صورة البلاغ" onclick="openImageViewer(${x.id})" title="اضغط لتكبير الصورة" />` : ''}${x.notifiedPerson ? `<div style="font-size:.82rem;color:var(--muted);"><strong>تم تبليغ الفرع:</strong> ${escapeHtml(x.notifiedPerson)}</div>` : ''}${x.action ? `<div style="font-size:.82rem;color:var(--muted);"><strong>الإجراء:</strong> ${escapeHtml(x.action)}</div>` : ''}${isReceived ? `<div style="font-size:.82rem;background:var(--info-soft, #dbeafe);color:var(--info, #1d4ed8);padding:8px 10px;border-radius:8px;"><strong>تم استقبال الشكوى</strong>${x.receivedBy ? ` بواسطة (${escapeHtml(x.receivedBy)})` : ''}<div style="font-size:.75rem;margin-top:3px;">وقت الاستقبال: <strong>${escapeHtml(x.receivedAt)}</strong></div></div>` : ''}${isExpiredLock ? `<div class="lock-note">🔒 انتهت مهلة التعديل (${windowHours} ساعات من التسجيل)</div>` : ''}<div style="font-size:.8rem;color:var(--muted);display:grid;gap:3px;line-height:1.45;"><div>تاريخ تسجيل الشكوى: <strong>${escapeHtml(x.date || '—')}</strong></div><div>وقت تسجيل الشكوى: <strong>${escapeHtml(x.time || '—')}</strong></div><div>تاريخ الطلب: <strong>${escapeHtml(x.orderDate || '—')}</strong></div><div>وقت الطلب: <strong>${escapeHtml(x.orderTime || '—')}</strong></div></div><div class="actions"><button class="btn wa" onclick="sendWhatsAppById(${x.id})">واتساب الفرع</button>${allowReceive && !isReceived ? `<button class="btn info" onclick="markComplaintReceived(${x.id})">تم استقبال الشكوى</button>` : ''}${canEditThis ? `<button class="btn secondary" onclick="toggleStatus(${x.id})">تغيير الحالة</button>` : ''}${canEditThis ? `<button class="btn secondary" onclick="editItem(${x.id})">تعديل</button>` : ''}${!currentUser || currentUser?.perms?.delete ? `<button class="btn danger" onclick="deleteItem(${x.id})">حذف</button>` : ''}</div></article>`;
+          return `<article class="card ${meta.cardClass} ${isCritical ? 'severity-critical' : ''}"><div class="card-top"><strong>${escapeHtml(x.customer)}</strong><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">${severityBadgeHtml}${repeatBadgeHtml}<span class="pill ${meta.pillClass}">${escapeHtml(normalizedStatus)}</span></div></div><div style="font-size:.84rem;color:var(--muted);">${escapeHtml(x.phone)} • <strong>${escapeHtml(x.branch)}</strong> • ${escapeHtml(x.orderType)}</div><div><strong>${escapeHtml(x.category)}:</strong> ${escapeHtml(x.notes)}</div>${x.image ? `<img class="complaint-thumb" src="${x.image}" alt="صورة البلاغ" onclick="openImageViewer(${x.id})" title="اضغط لتكبير الصورة" />` : ''}${x.notifiedPerson ? `<div style="font-size:.82rem;color:var(--muted);"><strong>تم تبليغ الفرع:</strong> ${escapeHtml(x.notifiedPerson)}</div>` : ''}${x.action ? `<div style="font-size:.82rem;color:var(--muted);"><strong>الإجراء:</strong> ${escapeHtml(x.action)}</div>` : ''}${isReceived ? `<div style="font-size:.82rem;background:var(--info-soft, #dbeafe);color:var(--info, #1d4ed8);padding:8px 10px;border-radius:8px;"><strong>تم استقبال الشكوى</strong>${x.receivedBy ? ` بواسطة (${escapeHtml(x.receivedBy)})` : ''}<div style="font-size:.75rem;margin-top:3px;">وقت الاستقبال: <strong>${escapeHtml(x.receivedAt)}</strong></div></div>` : ''}${isExpiredLock ? `<div class="lock-note">🔒 انتهت مهلة التعديل (${windowHours} ساعات من التسجيل)</div>` : ''}<div style="font-size:.8rem;color:var(--muted);display:grid;gap:3px;line-height:1.45;"><div>تاريخ تسجيل الشكوى: <strong>${escapeHtml(x.date || '—')}</strong></div><div>وقت تسجيل الشكوى: <strong>${escapeHtml(x.time || '—')}</strong></div><div>تاريخ الطلب: <strong>${escapeHtml(x.orderDate || '—')}</strong></div><div>وقت الطلب: <strong>${escapeHtml(x.orderTime || '—')}</strong></div></div><div class="actions"><button class="btn wa" onclick="sendWhatsAppById(${x.id})">واتساب الفرع</button>${allowReceive && !isReceived ? `<button class="btn info" onclick="markComplaintReceived(${x.id})">تم استقبال الشكوى</button>` : ''}${canEditThis ? `<button class="btn secondary" onclick="toggleStatus(${x.id})">تغيير الحالة</button>` : ''}${canEditThis ? `<button class="btn secondary" onclick="editItem(${x.id})">تعديل</button>` : ''}${!currentUser || currentUser?.perms?.delete ? `<button class="btn danger" onclick="deleteItem(${x.id})">حذف</button>` : ''}</div></article>`;
         }).join('') || `<div class="card">${emptyMsg}</div>`;
 
         document.getElementById('archiveBody').innerHTML = items.map(x => {
@@ -1900,23 +1827,17 @@
         }).join('') : '<tr><td colspan="11" style="color:var(--muted);padding:18px;">لا توجد شكاوى محذوفة مطابقة.</td></tr>';
 
         const total = state.length, closed = state.filter(x => x.status === 'مغلقة' || x.status === 'مقفله').length, openCount = total - closed;
+        const kpiHtml = `<div class="kpi"><span>إجمالي الشكاوى</span><strong>${total}</strong></div><div class="kpi"><span>قيد المتابعة / جديد</span><strong>${openCount}</strong></div><div class="kpi"><span>مغلقة</span><strong>${closed}</strong></div><div class="kpi"><span>نسبة الإغلاق</span><strong>${total ? Math.round((closed / total) * 100) : 0}%</strong></div>`;
+        document.getElementById('reportKpis').innerHTML = kpiHtml; document.getElementById('execKpis').innerHTML = kpiHtml;
+        const cats = {}, branchesMap = {}; state.forEach(x => { cats[x.category] = (cats[x.category] || 0) + 1; branchesMap[x.branch] = (branchesMap[x.branch] || 0) + 1; });
+        document.getElementById('categoryBars').innerHTML = renderBarRows(Object.entries(cats).sort((a, b) => b[1] - a[1]), total);
+        document.getElementById('branchBars').innerHTML = renderBarRows(Object.entries(branchesMap).sort((a, b) => b[1] - a[1]), total);
+        const orderBuckets = { 'تيك أواي / صالة (TA)': 0, 'دليفري (HD)': 0, 'شكوى فيدباك': 0, 'شكوى سوشيال ميديا': 0 };
+        state.forEach(x => { const ot = String(x.orderType || '').trim(); if (ot === 'TA' || ot.includes('TA') || ot.includes('تيك')) orderBuckets['تيك أواي / صالة (TA)']++; else if (ot.includes('فيدباك') || ot.toLowerCase().includes('feedback')) orderBuckets['شكوى فيدباك']++; else if (ot.includes('سوشيال') || ot.toLowerCase().includes('social')) orderBuckets['شكوى سوشيال ميديا']++; else orderBuckets['دليفري (HD)']++; });
+        document.getElementById('orderTypeBars').innerHTML = renderBarRows(Object.entries(orderBuckets).sort((a, b) => b[1] - a[1]), total);
+        renderAdvancedReportsAndExec(); renderFeedbackSection(); renderComplainsKpiView();
         document.getElementById('alertBanner').classList.toggle('hidden', openCount === 0);
-
-        if (currentView === 'live') clearLiveBadge();
-        else if (currentView === 'daily') renderDailyTables();
-        else if (currentView === 'feedback') renderFeedbackSection();
-        else if (currentView === 'kpi') renderComplainsKpiView();
-        else if (currentView === 'reports' || currentView === 'exec') {
-          const kpiHtml = `<div class="kpi"><span>إجمالي الشكاوى</span><strong>${total}</strong></div><div class="kpi"><span>قيد المتابعة / جديد</span><strong>${openCount}</strong></div><div class="kpi"><span>مغلقة</span><strong>${closed}</strong></div><div class="kpi"><span>نسبة الإغلاق</span><strong>${total ? Math.round((closed / total) * 100) : 0}%</strong></div>`;
-          document.getElementById('reportKpis').innerHTML = kpiHtml; document.getElementById('execKpis').innerHTML = kpiHtml;
-          const cats = {}, branchesMap = {}; state.forEach(x => { cats[x.category] = (cats[x.category] || 0) + 1; branchesMap[x.branch] = (branchesMap[x.branch] || 0) + 1; });
-          document.getElementById('categoryBars').innerHTML = renderBarRows(Object.entries(cats).sort((a, b) => b[1] - a[1]), total);
-          document.getElementById('branchBars').innerHTML = renderBarRows(Object.entries(branchesMap).sort((a, b) => b[1] - a[1]), total);
-          const orderBuckets = { 'تيك أواي / صالة (TA)': 0, 'دليفري (HD)': 0, 'شكوى فيدباك': 0, 'شكوى سوشيال ميديا': 0 };
-          state.forEach(x => { const ot = String(x.orderType || '').trim(); if (ot === 'TA' || ot.includes('TA') || ot.includes('تيك')) orderBuckets['تيك أواي / صالة (TA)']++; else if (ot.includes('فيدباك') || ot.toLowerCase().includes('feedback')) orderBuckets['شكوى فيدباك']++; else if (ot.includes('سوشيال') || ot.toLowerCase().includes('social')) orderBuckets['شكوى سوشيال ميديا']++; else orderBuckets['دليفري (HD)']++; });
-          document.getElementById('orderTypeBars').innerHTML = renderBarRows(Object.entries(orderBuckets).sort((a, b) => b[1] - a[1]), total);
-          renderAdvancedReportsAndExec();
-        }
+        if (currentView === 'daily') renderDailyTables();
       }
 
       window.markComplaintReceived = async (id) => {
@@ -1942,7 +1863,6 @@
         document.getElementById('fCustomer').value = item.customer; document.getElementById('fPhone').value = item.phone;
         document.getElementById('fCategory').value = COMPLAINT_CATEGORIES.includes(item.category) ? item.category : 'غير ذلك';
         document.getElementById('fSeverity').value = normalizeSeverity(item.severity);
-        document.getElementById('fReceiver').value = item.complaintReceiver || '';
         document.getElementById('fStatus').value = item.status === 'مقفله' ? 'مغلقة' : (item.status === 'تم حل المشكلة' ? 'قيد المتابعة' : (item.status || 'جديد'));
         document.getElementById('fOrderDate').value = item.orderDate || item.date || ''; document.getElementById('fOrderTime').value = item.orderTime || '';
         document.getElementById('fAction').value = item.action || ''; document.getElementById('fNotifiedPerson').value = item.notifiedPerson || '';
@@ -2126,22 +2046,20 @@
         document.getElementById('pageTitle').textContent = titles[currentView];
         ALL_VIEWS.forEach(v => document.getElementById('view-' + v).classList.toggle('hidden', v !== currentView));
         if (currentView === 'daily') renderDailyTables();
-        else if (currentView === 'reports' || currentView === 'exec') render();
-        else if (currentView === 'feedback') { clearFeedbackBadge(); renderFeedbackSection(); scheduleCloudPull(true); }
+        else if (currentView === 'reports' || currentView === 'exec') renderAdvancedReportsAndExec();
+        else if (currentView === 'feedback') { clearFeedbackBadge(); await pullCloudData(true); renderFeedbackSection(); }
         else if (currentView === 'kpi') renderComplainsKpiView();
-        else if (currentView === 'live') clearLiveBadge();
       }));
 
-      const syncDailyModeUi = () => { const isRange = document.getElementById('modeRange').checked; dailyMode = isRange ? 'range' : 'single'; document.getElementById('singleDateWrap').classList.toggle('hidden', isRange); document.getElementById('rangeDatesWrap').classList.toggle('hidden', !isRange); renderDailyTables(); };
+      const syncDailyModeUi = () => { const isRange = document.getElementById('modeRange').checked; dailyMode = isRange ? 'range' : 'single'; document.getElementById('singleDateWrap').classList.toggle('hidden', isRange); document.getElementById('rangeDatesWrap').classList.toggle('hidden', !isRange); renderDailyTables(); renderAdvancedReportsAndExec(); renderComplainsKpiView(); };
       document.getElementById('modeSingle').addEventListener('change', syncDailyModeUi); document.getElementById('modeRange').addEventListener('change', syncDailyModeUi);
-      document.getElementById('dailyDate').addEventListener('change', (e) => { selectedDate = e.target.value || todayStr(); ensureDay(selectedDate); renderDailyTables(); });
-      document.getElementById('dailyFrom').addEventListener('change', (e) => { rangeFrom = e.target.value || todayStr(); renderDailyTables(); });
-      document.getElementById('dailyTo').addEventListener('change', (e) => { rangeTo = e.target.value || todayStr(); renderDailyTables(); });
+      document.getElementById('dailyDate').addEventListener('change', (e) => { selectedDate = e.target.value || todayStr(); ensureDay(selectedDate); renderDailyTables(); renderAdvancedReportsAndExec(); renderComplainsKpiView(); });
+      document.getElementById('dailyFrom').addEventListener('change', (e) => { rangeFrom = e.target.value || todayStr(); renderDailyTables(); renderAdvancedReportsAndExec(); renderComplainsKpiView(); });
+      document.getElementById('dailyTo').addEventListener('change', (e) => { rangeTo = e.target.value || todayStr(); renderDailyTables(); renderAdvancedReportsAndExec(); renderComplainsKpiView(); });
 
       const openNew = () => {
         document.getElementById('complaintForm').reset(); document.getElementById('editId').value = ''; document.getElementById('editTime').value = '';
         document.getElementById('fSeverity').value = 'Non-Critical';
-        document.getElementById('fReceiver').value = currentUser?.name || '';
         document.getElementById('fOrderDate').value = selectedDate || todayStr(); document.getElementById('fOrderTime').value = '';
         document.getElementById('fNotifiedPerson').value = ''; document.getElementById('fImage').value = '';
         updateImagePreviewUi(''); showAllCustomerHistory = false; renderCustomerHistoryInModal(); updateCategoryOptions();
@@ -2164,14 +2082,10 @@
           id: editId || Date.now(), date: existingItem?.date || selectedDate || todayStr(), time: editId ? (document.getElementById('editTime').value || nowTimeStr()) : nowTimeStr(),
           branch: document.getElementById('fBranch').value, orderType: document.getElementById('fOrderType').value, customer: document.getElementById('fCustomer').value.trim(), phone: document.getElementById('fPhone').value.trim(),
           category: document.getElementById('fCategory').value, severity: normalizeSeverity(document.getElementById('fSeverity').value), status: document.getElementById('fStatus').value, orderDate: document.getElementById('fOrderDate').value || '', orderTime: document.getElementById('fOrderTime').value || '',
-          action: document.getElementById('fAction').value.trim(), complaintReceiver: document.getElementById('fReceiver').value.trim(), notifiedPerson: document.getElementById('fNotifiedPerson').value.trim(), notes: document.getElementById('fNotes').value.trim(), image: currentModalImage || ''
+          action: document.getElementById('fAction').value.trim(), notifiedPerson: document.getElementById('fNotifiedPerson').value.trim(), notes: document.getElementById('fNotes').value.trim(), image: currentModalImage || ''
         };
         if (editId) state = state.map(x => x.id === editId ? payload : x); else state.unshift(payload);
         saveAll(); await syncComplaintToCloud(payload, false);
-        if (!editId) {
-          try { syncChannel?.postMessage({ reason: 'new_complaint', item: payload, ts: Date.now() }); } catch (e) {}
-          showNewComplaintToast(payload, true);
-        }
         document.getElementById('complaintModal').classList.add('hidden'); render();
       });
 
@@ -2236,7 +2150,7 @@
       document.getElementById('editUserForm').addEventListener('submit', (e) => { e.preventDefault(); const id = Number(document.getElementById('euId').value || 0), u = users.find(x => x.id === id); if (!u) return; const name = document.getElementById('euName').value.trim(), email = normalizeUsername(document.getElementById('euEmail').value), newPass = document.getElementById('euPass').value.trim(), branchScope = document.getElementById('euBranchScope').value, views = Array.from(document.querySelectorAll('.eu-view:checked')).map(el => el.value); const updated = { ...u, name, email, pass: newPass ? newPass : u.pass, branchScope, views, perms: { create: document.getElementById('euCanCreate').checked, edit: document.getElementById('euCanEdit').checked, delete: document.getElementById('euCanDelete').checked, export: document.getElementById('euCanExport').checked, settings: u.role === 'admin' ? true : document.getElementById('euCanSettings').checked, receive: document.getElementById('euCanReceive').checked } }; users = users.map(x => x.id === id ? updated : x); saveUsers(); renderUsersTable(); if (currentUser && currentUser.id === id) { applyUserPermissions(updated); render(); } document.getElementById('editUserModal').classList.add('hidden'); alert('تم حفظ تعديلات المستخدم والصلاحيات!'); });
       document.getElementById('toggleLiveClearBtn')?.addEventListener('click', () => { if (getEffectiveLiveCutoff()?.ts) clearLiveCutoffNow(); else setLiveCutoffToNow(); });
 
-      mountLogos(); applyFontStyle(settings.fontStyle); updateFeedbackShareUi(); renderFeedbackBadge(); renderLiveBadge();
+      mountLogos(); applyFontStyle(settings.fontStyle); updateFeedbackShareUi(); renderFeedbackBadge();
       const params = new URLSearchParams(window.location.search);
       if (params.get('feedback') === '1' || window.location.hash === '#feedback') showCustomerFeedbackPortal();
 
