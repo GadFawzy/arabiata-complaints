@@ -222,6 +222,30 @@
         padding: 8px; display: grid; place-items: center;
       }
       .qr-box img { width: 100%; height: 100%; object-fit: contain; display: block; }
+      .feedback-analytics-bar {
+        display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+        background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+        padding: 12px 16px; margin-bottom: 14px;
+      }
+      .feedback-analytics-bar label { display: flex; align-items: center; gap: 6px; font-size: .84rem; color: var(--muted); font-weight: 700; }
+      .feedback-analytics-bar input[type="date"] {
+        padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border);
+        background: var(--surface-2); color: var(--text); font-size: .84rem;
+      }
+      .feedback-analytics-grid {
+        display: grid; grid-template-columns: 1fr 1.25fr; gap: 14px; margin-bottom: 16px;
+      }
+      .branch-avg-list {
+        display: grid; gap: 8px; max-height: 320px; overflow-y: auto; padding-left: 4px;
+      }
+      .branch-avg-row {
+        display: flex; justify-content: space-between; align-items: center; gap: 10px;
+        padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2);
+        font-size: .84rem;
+      }
+      @media (max-width: 860px) {
+        .feedback-analytics-grid { grid-template-columns: 1fr; }
+      }
       .followup-note {
         background: var(--surface-2); border: 1px solid var(--border); border-right: 4px solid var(--info);
         border-radius: 10px; padding: 9px 11px; font-size: .82rem; display: grid; gap: 3px;
@@ -348,7 +372,7 @@
             <option value="4">⭐⭐⭐⭐ جيد جداً (4/5)</option>
             <option value="3">⭐⭐⭐ مقبول (3/5)</option>
             <option value="2">⭐⭐ ضعيف (2/5)</option>
-            <option value="1">⭐ سيء جداً (1/5)</option>
+            <option value="1">⭐ سيء (1/5)</option>
           </select>
         </div>
         <div class="field"><label>رأي العميل / ملاحظاتك *</label><textarea id="cfComment" rows="4" required placeholder="اكتب رأيك أو تجربتك مع الفرع..."></textarea></div>
@@ -460,6 +484,30 @@
               </div>
             </div>
           </div>
+          <div class="feedback-analytics-bar">
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+              <strong style="font-size:.92rem;">فترة التقييمات:</strong>
+              <label>من: <input type="date" id="feedbackFromDate" /></label>
+              <label>إلى: <input type="date" id="feedbackToDate" /></label>
+              <button type="button" class="btn secondary" id="feedbackMonthBtn" style="padding:6px 11px;font-size:.8rem;">الشهر الحالي</button>
+              <button type="button" class="btn secondary" id="feedbackAllBtn" style="padding:6px 11px;font-size:.8rem;">كل الفترات</button>
+            </div>
+            <span class="range-note" id="feedbackPeriodSummary"></span>
+          </div>
+
+          <div class="kpis" id="feedbackKpis"></div>
+
+          <div class="feedback-analytics-grid">
+            <div class="card">
+              <h3 style="margin:0 0 10px;">نسب التقييمات (شرطات التوزيع)</h3>
+              <div id="feedbackRatingBars"></div>
+            </div>
+            <div class="card">
+              <h3 style="margin:0 0 10px;">متوسط تقييم كل فرع</h3>
+              <div id="feedbackBranchAvgList" class="branch-avg-list"></div>
+            </div>
+          </div>
+
           <div id="feedbackCardsGrid" class="cards"></div>
         </section>
 
@@ -941,6 +989,7 @@
       let liveFilterMode = 'day', liveSeverityFilter = 'all';
       let liveFilterDate = todayStr(), liveRangeFrom = todayStr(), liveRangeTo = todayStr();
       let kpiFrom = monthStartStr(), kpiTo = todayStr(), kpiAllMode = false;
+      let feedbackFrom = monthStartStr(), feedbackTo = todayStr(), feedbackAllMode = false;
       let currentModalImage = '', showAllCustomerHistory = false, latestPreviousCustomerName = '';
 
       const normalizePhoneDigits = (raw) => {
@@ -1396,13 +1445,101 @@
 
       function renderFeedbackSection() {
         updateFeedbackShareUi();
+        const fromInp = document.getElementById('feedbackFromDate');
+        const toInp = document.getElementById('feedbackToDate');
+        if (fromInp && fromInp.value !== feedbackFrom) fromInp.value = feedbackFrom;
+        if (toInp && toInp.value !== feedbackTo) toInp.value = feedbackTo;
+
+        const start = (feedbackFrom || monthStartStr()) <= (feedbackTo || todayStr()) ? (feedbackFrom || monthStartStr()) : (feedbackTo || todayStr());
+        const end = (feedbackFrom || monthStartStr()) <= (feedbackTo || todayStr()) ? (feedbackTo || todayStr()) : (feedbackFrom || monthStartStr());
+
+        const periodSummary = document.getElementById('feedbackPeriodSummary');
+        if (periodSummary) {
+          periodSummary.textContent = feedbackAllMode ? 'الفترة: كل الفترات' : `الفترة: من ${start} إلى ${end}`;
+        }
+
         const b = (currentUser && currentUser.branchScope !== 'all') ? currentUser.branchScope : (document.getElementById('branchFilter')?.value || 'all');
         const st = document.getElementById('feedbackStatusFilter')?.value || 'all';
         const q = (document.getElementById('phoneSearch')?.value || '').trim();
-        const list = feedbackState.filter(x => (b === 'all' || normalizeBranchName(x.branch) === normalizeBranchName(b)) && (st === 'all' || (x.status || 'جديد') === st) && (!q || String(x.phone || '').includes(q) || String(x.customer || '').includes(q)));
+
+        const periodScoped = feedbackState.filter(x => {
+          const d = String(x.date || '');
+          const inRange = feedbackAllMode ? true : (d >= start && d <= end);
+          const matchQ = !q || String(x.phone || '').includes(q) || String(x.customer || '').includes(q);
+          return inRange && matchQ;
+        });
+
+        const branchScoped = periodScoped.filter(x => b === 'all' || normalizeBranchName(x.branch) === normalizeBranchName(b));
+        const list = branchScoped.filter(x => st === 'all' || (x.status || 'جديد') === st);
+
         const pill = document.getElementById('feedbackCountPill'); if (pill) pill.textContent = `${list.length} رأي`;
+
+        // KPIs for feedback period
+        const totalRated = branchScoped.length;
+        const avgRating = totalRated
+          ? (branchScoped.reduce((acc, x) => acc + Number(x.rating || 0), 0) / totalRated).toFixed(2)
+          : '0.00';
+        const lowCount = branchScoped.filter(x => Number(x.rating || 0) <= 2).length;
+        const highCount = branchScoped.filter(x => Number(x.rating || 0) >= 4).length;
+        const kpisEl = document.getElementById('feedbackKpis');
+        if (kpisEl) {
+          kpisEl.innerHTML = `
+            <div class="kpi"><span>عدد التقييمات (الفترة)</span><strong>${totalRated}</strong></div>
+            <div class="kpi"><span>المتوسط العام للتقييم</span><strong>${avgRating} / 5</strong></div>
+            <div class="kpi"><span>تقييمات إيجابية (4–5)</span><strong style="color:var(--ok);">${highCount}</strong></div>
+            <div class="kpi"><span>تقييمات منخفضة (1–2)</span><strong style="color:var(--danger);">${lowCount}</strong></div>
+          `;
+        }
+
+        // Rating distribution bars (5 down to 1)
+        const ratingLabels = [
+          { r: 5, label: '⭐⭐⭐⭐⭐ ممتاز (5/5)', color: '#15803d' },
+          { r: 4, label: '⭐⭐⭐⭐ جيد جداً (4/5)', color: '#16a34a' },
+          { r: 3, label: '⭐⭐⭐ مقبول (3/5)', color: '#d97706' },
+          { r: 2, label: '⭐⭐ ضعيف (2/5)', color: '#ea580c' },
+          { r: 1, label: '⭐ سيء (1/5)', color: '#b91c1c' }
+        ];
+        const barsEl = document.getElementById('feedbackRatingBars');
+        if (barsEl) {
+          if (!totalRated) {
+            barsEl.innerHTML = '<div style="color:var(--muted);font-size:.86rem;">لا توجد تقييمات في الفترة المحددة.</div>';
+          } else {
+            barsEl.innerHTML = ratingLabels.map(({ r, label, color }) => {
+              const cnt = branchScoped.filter(x => Number(x.rating || 0) === r).length;
+              const pct = ((cnt / totalRated) * 100).toFixed(1);
+              const widthPct = Math.min(100, Math.round((cnt / totalRated) * 100));
+              return `<div style="margin-bottom:10px;"><div style="display:flex;justify-content:space-between;font-size:.84rem;"><span>${label}</span><span><strong>${cnt}</strong> (${pct}%)</span></div><div style="height:9px;background:var(--surface-2);border-radius:999px;overflow:hidden;border:1px solid var(--border);"><div style="width:${widthPct}%;height:100%;background:${color};"></div></div></div>`;
+            }).join('');
+          }
+        }
+
+        // Branch average ratings
+        const avgListEl = document.getElementById('feedbackBranchAvgList');
+        if (avgListEl) {
+          const targetBranches = b === 'all'
+            ? BRANCHES
+            : BRANCHES.filter(br => normalizeBranchName(br) === normalizeBranchName(b));
+          const branchAvgs = targetBranches.map(br => {
+            const itemsBr = periodScoped.filter(x => normalizeBranchName(x.branch) === normalizeBranchName(br));
+            const cnt = itemsBr.length;
+            const avg = cnt ? itemsBr.reduce((acc, x) => acc + Number(x.rating || 0), 0) / cnt : null;
+            return { branch: br, cnt, avg };
+          }).sort((a, bItem) => {
+            if (a.avg === null && bItem.avg === null) return 0;
+            if (a.avg === null) return 1;
+            if (bItem.avg === null) return -1;
+            return bItem.avg - aItem.avg;
+          });
+
+          avgListEl.innerHTML = branchAvgs.map(item => {
+            const pillCls = item.avg === null ? '' : (item.avg >= 4 ? 'ok' : (item.avg >= 3 ? 'warn' : 'danger'));
+            const avgText = item.avg === null ? 'لا توجد تقييمات' : `${item.avg.toFixed(2)} / 5 (${item.cnt})`;
+            return `<div class="branch-avg-row"><strong>${escapeHtml(item.branch)}</strong><span class="pill ${pillCls}">${avgText}</span></div>`;
+          }).join('');
+        }
+
         const grid = document.getElementById('feedbackCardsGrid'); if (!grid) return;
-        if (!list.length) { grid.innerHTML = '<div class="card">لا توجد آراء عملاء مسجلة حتى الآن. يمكنك مشاركة الرابط أو الباركود للعملاء.</div>'; return; }
+        if (!list.length) { grid.innerHTML = '<div class="card">لا توجد آراء عملاء مسجلة في هذه الفترة أو الفلتر. يمكنك مشاركة الرابط أو الباركود للعملاء.</div>'; return; }
         grid.innerHTML = list.map(x => {
           const status = x.status || 'جديد', meta = getStatusMeta(status), stars = '⭐'.repeat(Number(x.rating || 5));
           return `<article class="card ${meta.cardClass}"><div class="card-top"><strong>${escapeHtml(x.customer)}</strong><span class="pill ${meta.pillClass}">${escapeHtml(status)}</span></div><div style="font-size:.84rem;color:var(--muted);">${escapeHtml(x.phone)} • <strong>${escapeHtml(x.branch)}</strong> • ${stars} (${escapeHtml(String(x.rating || 5))}/5)</div><div><strong>رأي العميل:</strong> ${escapeHtml(x.comment)}</div><div style="font-size:.78rem;color:var(--muted);">تاريخ التسجيل: ${escapeHtml(x.date)} ${escapeHtml(x.time || '')}</div>${x.followupNotes ? `<div class="followup-note"><div><strong>المتابعة:</strong> ${escapeHtml(x.followupNotes)}</div><div style="color:var(--muted);font-size:.76rem;"><strong>تابعها:</strong> ${escapeHtml(x.followedBy || '—')}${x.followupAt ? ` • ${escapeHtml(x.followupAt)}` : ''}</div></div>` : '<div style="font-size:.8rem;color:var(--warn);">لم يتم تسجيل متابعة بعد</div>'}<div class="actions"><button class="btn info" onclick="openFeedbackFollowup(${x.id})">متابعة / تسجيل الرد</button>${!currentUser || currentUser?.perms?.delete ? `<button class="btn danger" onclick="deleteFeedback(${x.id})">حذف</button>` : ''}</div></article>`;
@@ -1642,6 +1779,7 @@
         const appEl = document.getElementById('appShell'); appEl.classList.remove('hidden'); appEl.style.display = 'grid';
         liveFilterMode = 'day'; liveSeverityFilter = 'all'; liveFilterDate = todayStr(); liveRangeFrom = todayStr(); liveRangeTo = todayStr();
         kpiFrom = monthStartStr(); kpiTo = todayStr(); kpiAllMode = false;
+        feedbackFrom = monthStartStr(); feedbackTo = todayStr(); feedbackAllMode = false;
         document.getElementById('liveDateInput').value = liveFilterDate;
         document.getElementById('liveFromInput').value = liveRangeFrom;
         document.getElementById('liveToInput').value = liveRangeTo;
@@ -1714,6 +1852,10 @@
       document.getElementById('previewFeedbackPortalBtn').addEventListener('click', showCustomerFeedbackPortal);
       document.getElementById('copyFeedbackLinkBtn').addEventListener('click', () => { navigator.clipboard?.writeText(document.getElementById('feedbackShareLink').value).catch(() => {}); alert('تم نسخ رابط آراء العملاء!'); });
       document.getElementById('feedbackStatusFilter').addEventListener('change', renderFeedbackSection);
+      document.getElementById('feedbackFromDate').addEventListener('change', (e) => { feedbackAllMode = false; feedbackFrom = e.target.value || monthStartStr(); renderFeedbackSection(); });
+      document.getElementById('feedbackToDate').addEventListener('change', (e) => { feedbackAllMode = false; feedbackTo = e.target.value || todayStr(); renderFeedbackSection(); });
+      document.getElementById('feedbackMonthBtn').addEventListener('click', () => { feedbackAllMode = false; feedbackFrom = monthStartStr(); feedbackTo = todayStr(); renderFeedbackSection(); });
+      document.getElementById('feedbackAllBtn').addEventListener('click', () => { feedbackAllMode = true; renderFeedbackSection(); });
 
       document.getElementById('customerFeedbackForm').addEventListener('submit', (e) => {
         e.preventDefault();
