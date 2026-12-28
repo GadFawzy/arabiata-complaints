@@ -726,7 +726,12 @@
         </div>
         <input type="hidden" id="ffId" />
         <div id="ffCustomerSummary" style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:12px;font-size:.86rem;"></div>
-        <div class="field"><label>حالة المتابعة *</label><select id="ffStatus"><option value="جديد">جديد</option><option value="قيد المتابعة">قيد المتابعة</option><option value="تم التواصل">تم التواصل</option></select></div>
+        <div class="grid-2">
+          <div class="field"><label>حالة المتابعة *</label><select id="ffStatus"><option value="جديد">جديد</option><option value="قيد المتابعة">قيد المتابعة</option><option value="تم التواصل">تم التواصل</option></select></div>
+          <div class="field"><label>نوع الطلب *</label><select id="ffOrderType"><option value="دليفري">دليفري</option><option value="تيك أواي">تيك أواي</option><option value="صالة">صالة</option></select></div>
+          <div class="field"><label>مسؤول الفرع</label><input id="ffBranchManager" placeholder="مثال: أ/ محمود - مدير الفرع" /></div>
+          <div class="field"><label>عدد تعاملات العميل</label><input type="number" id="ffCustomerInteractions" min="0" step="1" placeholder="مثال: 3" /></div>
+        </div>
         <div class="field"><label>اسم من تابع رأي / شكوى العميل *</label><input id="ffAgentName" required placeholder="مثال: أ/ كريم - خدمة العملاء" /></div>
         <div class="field"><label>تفاصيل المتابعة / الرد على العميل *</label><textarea id="ffNotes" rows="4" required placeholder="اكتب ملخص الاتصال أو الإجراء الذي تم مع العميل..."></textarea></div>
         <div style="display:flex;justify-content:flex-end;gap:8px;">
@@ -1225,6 +1230,12 @@
           image: sanitizeImageUrl(row.image), received: !!row.received, receivedBy: row.received_by || '', receivedAt: row.received_at || ''
         };
       }
+      function normalizeOrderTypeArabic(val) {
+        const s = String(val || '').trim();
+        if (s === 'تيك أواي' || s === 'تيك اواي' || s === 'TA') return 'تيك أواي';
+        if (s === 'صالة' || s === 'صاله' || s === 'Dine in') return 'صالة';
+        return 'دليفري';
+      }
       function mapFeedbackToDb(item, includeExtra = true) {
         const payload = {
           id: item.id, date: item.date || todayStr(), time: item.time || '',
@@ -1235,6 +1246,9 @@
         if (includeExtra) {
           payload.nps_score = normalizeNpsScore(item.npsScore);
           payload.image = sanitizeImageUrl(item.image);
+          payload.branch_manager = item.branchManager || '';
+          payload.customer_interactions = Number(item.customerInteractions || 0);
+          payload.order_type = normalizeOrderTypeArabic(item.orderType);
         }
         return payload;
       }
@@ -1242,6 +1256,8 @@
         const parsedNps = parseNpsOrNull(row?.nps_score ?? row?.npsScore ?? row?.nps);
         const dbImg = sanitizeImageUrl(row?.image || row?.image_url || '');
         const localImg = sanitizeImageUrl(fallbackItem?.image || fallbackItem?.image_url || '');
+        const rawInteractions = row?.customer_interactions ?? row?.customerInteractions ?? fallbackItem?.customerInteractions ?? 0;
+        const interactionsNum = Math.max(0, Number(String(rawInteractions).replace(/[^0-9]/g, '')) || 0);
         return {
           id: row.id, date: row.date || todayStr(), time: row.time || '',
           customer: row.customer, phone: row.phone, branch: row.branch,
@@ -1250,6 +1266,9 @@
           comment: row.comment,
           image: dbImg || localImg || '',
           status: row.status || 'جديد',
+          branchManager: row?.branch_manager ?? row?.branchManager ?? fallbackItem?.branchManager ?? '',
+          customerInteractions: interactionsNum,
+          orderType: normalizeOrderTypeArabic(row?.order_type ?? row?.orderType ?? fallbackItem?.orderType ?? 'دليفري'),
           followupNotes: row.followup_notes || '', followedBy: row.followed_by || '', followupAt: row.followup_at || ''
         };
       }
@@ -1929,10 +1948,28 @@
           const npsVal = normalizeNpsScore(x.npsScore);
           const npsPillCls = npsVal >= 9 ? 'ok' : (npsVal >= 7 ? 'warn' : 'danger');
           const safeImg = sanitizeImageUrl(x.image);
-          return `<article class="card ${meta.cardClass}"><div class="card-top"><strong>${escapeHtml(x.customer)}</strong><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><span class="pill ${npsPillCls}">ترشيح: ${npsVal}/10</span><span class="pill ${meta.pillClass}">${escapeHtml(status)}</span></div></div><div style="font-size:.84rem;color:var(--muted);">${escapeHtml(x.phone)} • <strong>${escapeHtml(x.branch)}</strong> • ${stars} (${escapeHtml(String(x.rating || 5))}/5)</div><div><strong>رأي العميل:</strong> ${escapeHtml(x.comment)}</div>${safeImg ? `<img class="feedback-thumb" src="${escapeHtml(safeImg)}" alt="صورة رأي العميل" onclick="openFeedbackImageViewer(${Number(x.id)})" title="اضغط لتكبير الصورة" />` : ''}<div style="font-size:.78rem;color:var(--muted);">تاريخ التسجيل: ${escapeHtml(x.date)} ${escapeHtml(x.time || '')}</div>${x.followupNotes ? `<div class="followup-note"><div><strong>المتابعة:</strong> ${escapeHtml(x.followupNotes)}</div><div style="color:var(--muted);font-size:.76rem;"><strong>تابعها:</strong> ${escapeHtml(x.followedBy || '—')}${x.followupAt ? ` • ${escapeHtml(x.followupAt)}` : ''}</div></div>` : '<div style="font-size:.8rem;color:var(--warn);">لم يتم تسجيل متابعة بعد</div>'}<div class="actions"><button class="btn info" onclick="openFeedbackFollowup(${Number(x.id)})">متابعة / تسجيل الرد</button>${!currentUser || currentUser?.perms?.delete ? `<button class="btn danger" onclick="deleteFeedback(${Number(x.id)})">حذف</button>` : ''}</div></article>`;
+          const orderTypeLabel = normalizeOrderTypeArabic(x.orderType || 'دليفري');
+          const interactionsCount = Math.max(0, Number(x.customerInteractions || 0));
+          const branchMgr = String(x.branchManager || '').trim();
+          return `<article class="card ${meta.cardClass}"><div class="card-top"><strong>${escapeHtml(x.customer)}</strong><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><span class="pill">${escapeHtml(orderTypeLabel)}</span><span class="pill ${npsPillCls}">ترشيح: ${npsVal}/10</span><span class="pill ${meta.pillClass}">${escapeHtml(status)}</span></div></div><div style="font-size:.84rem;color:var(--muted);">${escapeHtml(x.phone)} • <strong>${escapeHtml(x.branch)}</strong> • ${stars} (${escapeHtml(String(x.rating || 5))}/5)</div><div style="font-size:.82rem;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap;"><span><strong>نوع الطلب:</strong> ${escapeHtml(orderTypeLabel)}</span><span><strong>عدد التعاملات:</strong> ${interactionsCount}</span>${branchMgr ? `<span><strong>مسؤول الفرع:</strong> ${escapeHtml(branchMgr)}</span>` : ''}</div><div><strong>رأي العميل:</strong> ${escapeHtml(x.comment)}</div>${safeImg ? `<img class="feedback-thumb" src="${escapeHtml(safeImg)}" alt="صورة رأي العميل" onclick="openFeedbackImageViewer(${Number(x.id)})" title="اضغط لتكبير الصورة" />` : ''}<div style="font-size:.78rem;color:var(--muted);">تاريخ التسجيل: ${escapeHtml(x.date)} ${escapeHtml(x.time || '')}</div>${x.followupNotes ? `<div class="followup-note"><div><strong>المتابعة:</strong> ${escapeHtml(x.followupNotes)}</div><div style="color:var(--muted);font-size:.76rem;"><strong>تابعها:</strong> ${escapeHtml(x.followedBy || '—')}${x.followupAt ? ` • ${escapeHtml(x.followupAt)}` : ''}</div></div>` : '<div style="font-size:.8rem;color:var(--warn);">لم يتم تسجيل متابعة بعد</div>'}<div class="actions"><button class="btn info" onclick="openFeedbackFollowup(${Number(x.id)})">متابعة / تسجيل الرد</button>${!currentUser || currentUser?.perms?.delete ? `<button class="btn danger" onclick="deleteFeedback(${Number(x.id)})">حذف</button>` : ''}</div></article>`;
         }).join('');
       }
-      window.openFeedbackFollowup = (id) => { const item = feedbackState.find(x => x.id === id); if (!item) return; document.getElementById('ffId').value = item.id; document.getElementById('ffCustomerSummary').innerHTML = `<strong>${escapeHtml(item.customer)}</strong> (${escapeHtml(item.phone)}) — فرع <strong>${escapeHtml(item.branch)}</strong> • ترشيح <strong>${normalizeNpsScore(item.npsScore)}/10</strong><div style="margin-top:4px;color:var(--muted);">${escapeHtml(item.comment)}</div>`; document.getElementById('ffStatus').value = item.status || 'قيد المتابعة'; document.getElementById('ffAgentName').value = item.followedBy || currentUser?.name || ''; document.getElementById('ffNotes').value = item.followupNotes || ''; document.getElementById('feedbackFollowupModal').classList.remove('hidden'); };
+      window.openFeedbackFollowup = (id) => {
+        const item = feedbackState.find(x => x.id === id); if (!item) return;
+        const phoneDigits = normalizePhoneDigits(item.phone || '');
+        const priorComplaints = phoneDigits.length >= 7 ? state.filter(c => normalizePhoneDigits(c.phone) === phoneDigits).length : 0;
+        const priorFeedback = phoneDigits.length >= 7 ? feedbackState.filter(f => f.id !== item.id && normalizePhoneDigits(f.phone) === phoneDigits).length : 0;
+        const computedInteractions = Math.max(Number(item.customerInteractions || 0), priorComplaints + priorFeedback);
+        document.getElementById('ffId').value = item.id;
+        document.getElementById('ffCustomerSummary').innerHTML = `<strong>${escapeHtml(item.customer)}</strong> (${escapeHtml(item.phone)}) — فرع <strong>${escapeHtml(item.branch)}</strong> • ترشيح <strong>${normalizeNpsScore(item.npsScore)}/10</strong><div style="margin-top:4px;color:var(--muted);">${escapeHtml(item.comment)}</div>`;
+        document.getElementById('ffStatus').value = item.status || 'قيد المتابعة';
+        document.getElementById('ffOrderType').value = normalizeOrderTypeArabic(item.orderType || 'دليفري');
+        document.getElementById('ffBranchManager').value = item.branchManager || '';
+        document.getElementById('ffCustomerInteractions').value = computedInteractions;
+        document.getElementById('ffAgentName').value = item.followedBy || currentUser?.name || '';
+        document.getElementById('ffNotes').value = item.followupNotes || '';
+        document.getElementById('feedbackFollowupModal').classList.remove('hidden');
+      };
       window.deleteFeedback = async (id) => { if (!confirm('حذف رأي هذا العميل؟')) return; feedbackState = feedbackState.filter(x => x.id !== id); saveAll(); await deleteFeedbackFromCloud(id); renderFeedbackSection(); };
 
       function renderDailyTables() {
@@ -2310,9 +2347,21 @@
 
       document.getElementById('feedbackFollowupForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const id = Number(document.getElementById('ffId').value || 0), status = document.getElementById('ffStatus').value, followedBy = document.getElementById('ffAgentName').value.trim(), followupNotes = document.getElementById('ffNotes').value.trim();
+        const id = Number(document.getElementById('ffId').value || 0);
+        const status = document.getElementById('ffStatus').value;
+        const orderType = normalizeOrderTypeArabic(document.getElementById('ffOrderType').value);
+        const branchManager = document.getElementById('ffBranchManager').value.trim();
+        const customerInteractions = Math.max(0, Number(document.getElementById('ffCustomerInteractions').value || 0));
+        const followedBy = document.getElementById('ffAgentName').value.trim();
+        const followupNotes = document.getElementById('ffNotes').value.trim();
         let updatedItem = null;
-        feedbackState = feedbackState.map(x => { if (x.id === id) { updatedItem = { ...x, status, followedBy, followupNotes, followupAt: `${todayStr()} • ${nowTimeStr()}` }; return updatedItem; } return x; });
+        feedbackState = feedbackState.map(x => {
+          if (x.id === id) {
+            updatedItem = { ...x, status, orderType, branchManager, customerInteractions, followedBy, followupNotes, followupAt: `${todayStr()} • ${nowTimeStr()}` };
+            return updatedItem;
+          }
+          return x;
+        });
         saveAll(); if (updatedItem) await syncFeedbackToCloud(updatedItem);
         document.getElementById('feedbackFollowupModal').classList.add('hidden'); renderFeedbackSection();
       });
