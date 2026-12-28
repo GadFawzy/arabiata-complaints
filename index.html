@@ -879,6 +879,28 @@
           <div class="table-wrap" style="margin-bottom:0;"><table id="usersListTable" style="min-width:100%;"></table></div>
         </div>
 
+        <div class="card" style="margin-top:14px;background:var(--surface-2);">
+          <strong style="font-size:.9rem;">المزامنة التلقائية (Supabase + GitHub)</strong>
+          <div class="grid-3" style="margin-top:8px;">
+            <div class="field" style="margin-bottom:0;">
+              <label>GitHub Owner / Repo</label>
+              <input id="ghRepoInput" placeholder="owner/repo" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>Branch & Path</label>
+              <input id="ghPathInput" placeholder="main:config.json" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>GitHub Token (Fine-Grained)</label>
+              <input type="password" id="ghTokenInput" placeholder="github_pat_..." autocomplete="off" />
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center;">
+            <button type="button" class="btn info" id="syncGithubNowBtn">مزامنة الإعدادات إلى GitHub الآن</button>
+            <span id="ghSyncStatus" style="font-size:.8rem;color:var(--muted);"></span>
+          </div>
+        </div>
+
         <h4 style="margin:14px 0 8px;">أرقام واتساب الفروع (لإرسال الشكاوى مباشرة للفرع)</h4>
         <div class="grid-3" id="waNumbersGrid"></div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
@@ -1283,10 +1305,115 @@
         startLiveFeedbackUpdates();
       }
 
+      const GH_CFG_KEY = 'arabiata_gh_sync_v1';
+
+      function getGhCfg() {
+        const cfg = safeParse(GH_CFG_KEY, {});
+        return {
+          repo: String(cfg?.repo || '').trim(),
+          branch: String(cfg?.branch || 'main').trim(),
+          path: String(cfg?.path || 'config.json').trim(),
+          token: String(cfg?.token || '').trim()
+        };
+      }
+
+      async function syncSettingsToSupabase() {
+        if (!sbClient) return;
+        try {
+          const { data: sessionData } = await sbClient.auth.getSession();
+          if (!sessionData?.session) return;
+          await sbClient.from('app_settings').upsert({
+            id: 'site_settings',
+            data: { settings, updatedAt: new Date().toISOString() },
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'id' });
+        } catch (e) {}
+      }
+
+      async function pullCloudSettings() {
+        if (!sbClient) return;
+        try {
+          const { data } = await sbClient.from('app_settings').select('data').eq('id', 'site_settings').maybeSingle();
+          if (data?.data?.settings && typeof data.data.settings === 'object') {
+            settings = { ...settings, ...data.data.settings };
+            localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+            document.body.classList.toggle('dark', !!settings.darkMode);
+            applyFontStyle(settings.fontStyle);
+          }
+        } catch (e) {}
+      }
+
+      async function pushConfigToGitHub() {
+        const statusEl = document.getElementById('ghSyncStatus');
+        const repo = document.getElementById('ghRepoInput')?.value.trim() || '';
+        const rawBranchPath = document.getElementById('ghPathInput')?.value.trim() || 'main:config.json';
+        const [branchPart, pathPart] = rawBranchPath.includes(':') ? rawBranchPath.split(':') : ['main', rawBranchPath];
+        const branch = (branchPart || 'main').trim();
+        const filePath = (pathPart || 'config.json').trim();
+        const tokenInput = document.getElementById('ghTokenInput')?.value.trim();
+        const prevCfg = getGhCfg();
+        const token = tokenInput || prevCfg.token;
+
+        localStorage.setItem(GH_CFG_KEY, JSON.stringify({ repo, branch, path: filePath, token }));
+
+        if (!repo || !token) {
+          if (statusEl) statusEl.textContent = 'أدخل repo و Token أولاً.';
+          return;
+        }
+
+        if (statusEl) statusEl.textContent = 'جاري الرفع إلى GitHub...';
+        const apiUrl = `https://api.github.com/repos/${repo}/contents/${encodeURIComponent(filePath)}`;
+        const headers = {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/vnd.github+json',
+          'Content-Type': 'application/json'
+        };
+
+        try {
+          let sha = '';
+          const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers });
+          if (getRes.ok) {
+            const existing = await getRes.json();
+            sha = existing.sha || '';
+          }
+
+          const payloadObj = {
+            updatedAt: new Date().toISOString(),
+            settings,
+            users: users.map(({ pass, ...rest }) => rest)
+          };
+          const utf8Bytes = new TextEncoder().encode(JSON.stringify(payloadObj, null, 2));
+          let binary = '';
+          utf8Bytes.forEach(b => { binary += String.fromCharCode(b); });
+
+          const putRes = await fetch(apiUrl, {
+            method: 'PUT',
+            headers,
+            body: JSON.stringify({
+              message: `chore: sync settings from UI (${new Date().toISOString()})`,
+              content: btoa(binary),
+              branch,
+              ...(sha ? { sha } : {})
+            })
+          });
+
+          if (!putRes.ok) {
+            const errText = await putRes.text();
+            if (statusEl) statusEl.textContent = `فشل الرفع: ${putRes.status}`;
+            alert(`تعذر الرفع إلى GitHub: ${errText.slice(0, 200)}`);
+            return;
+          }
+          if (statusEl) statusEl.textContent = 'تم التحديث على GitHub بنجاح ✓';
+        } catch (e) {
+          if (statusEl) statusEl.textContent = 'خطأ في الاتصال بـ GitHub.';
+        }
+      }
+
       async function pullCloudData(silent = false) {
         if (!sbClient) return;
         try {
           await pullCloudUsers();
+          await pullCloudSettings();
           const { data: sessionData } = await sbClient.auth.getSession();
           const hasAuthSession = !!sessionData?.session;
           const [compRes, fbRes, dailyRes] = await Promise.all([
@@ -2286,6 +2413,13 @@
         document.getElementById('waNumbersGrid').innerHTML = BRANCHES.map(b => `<div class="field" style="margin-bottom:6px;"><label style="font-size:.78rem;">${escapeHtml(b)}</label><input class="wa-input" data-branch="${escapeHtml(b)}" value="${escapeHtml(settings.waNumbers?.[b] || '')}" placeholder="01xxxxxxxxx" /></div>`).join('');
         const scopeSel = document.getElementById('nuBranchScope'); if (scopeSel) scopeSel.innerHTML = `<option value="all">جميع الفروع</option>` + BRANCHES.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
         if (currentUser) { document.getElementById('curUserEmail').value = currentUser.email; document.getElementById('curUserNewPass').value = ''; }
+        const ghCfg = getGhCfg();
+        const ghRepoEl = document.getElementById('ghRepoInput');
+        const ghPathEl = document.getElementById('ghPathInput');
+        const ghTokEl = document.getElementById('ghTokenInput');
+        if (ghRepoEl) ghRepoEl.value = ghCfg.repo;
+        if (ghPathEl) ghPathEl.value = `${ghCfg.branch || 'main'}:${ghCfg.path || 'config.json'}`;
+        if (ghTokEl) ghTokEl.value = '';
         renderUsersTable(); document.getElementById('settingsModal').classList.remove('hidden');
       });
       document.getElementById('fontStyleSelect').addEventListener('change', (e) => applyFontStyle(e.target.value));
@@ -2294,7 +2428,9 @@
         if (!settings.waNumbers) settings.waNumbers = {}; settings.fontStyle = document.getElementById('fontStyleSelect').value || 'system'; applyFontStyle(settings.fontStyle);
         if (currentUser?.role === 'admin' || currentUser?.branchScope === 'all') { const rawHours = Number(document.getElementById('editWindowHoursInput')?.value); settings.editWindowHours = (!Number.isNaN(rawHours) && rawHours >= 0) ? rawHours : 5; }
         document.querySelectorAll('.wa-input').forEach(inp => { settings.waNumbers[inp.dataset.branch] = inp.value.trim(); });
-        saveAll(); await syncUsersToCloud(users); render(); document.getElementById('settingsModal').classList.add('hidden');
+        saveAll(); await syncSettingsToSupabase(); await syncUsersToCloud(users); render(); document.getElementById('settingsModal').classList.add('hidden');
+      });
+      document.getElementById('syncGithubNowBtn')?.addEventListener('click', pushConfigToGitHub);
       });
 
       document.getElementById('csvFileInput')?.addEventListener('change', (e) => {
