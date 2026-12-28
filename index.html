@@ -714,6 +714,7 @@
           <div class="field"><label>نوع الشكوى *</label><select id="fCategory"></select></div>
           <div class="field"><label>Severity *</label><select id="fSeverity"><option value="Non-Critical" selected>Non-Critical</option><option value="Critical">Critical</option></select></div>
           <div class="field"><label>الحالة *</label><select id="fStatus"><option>جديد</option><option>قيد المتابعة</option><option>مغلقة</option></select></div>
+          <div class="field"><label>يوم تسجيل الشكوى *</label><input type="date" id="fComplaintDate" required /></div>
           <div class="field"><label>تاريخ الطلب</label><input type="date" id="fOrderDate" /></div>
           <div class="field"><label>وقت الطلب</label><input type="time" id="fOrderTime" /></div>
         </div>
@@ -1899,6 +1900,7 @@
         document.getElementById('fCategory').value = COMPLAINT_CATEGORIES.includes(item.category) ? item.category : 'غير ذلك';
         document.getElementById('fSeverity').value = normalizeSeverity(item.severity);
         document.getElementById('fStatus').value = item.status === 'مقفله' ? 'مغلقة' : (item.status === 'تم حل المشكلة' ? 'قيد المتابعة' : (item.status || 'جديد'));
+        document.getElementById('fComplaintDate').value = item.date || todayStr();
         document.getElementById('fOrderDate').value = item.orderDate || item.date || ''; document.getElementById('fOrderTime').value = item.orderTime || '';
         document.getElementById('fAction').value = item.action || ''; document.getElementById('fNotifiedPerson').value = item.notifiedPerson || '';
         document.getElementById('fNotes').value = item.notes; document.getElementById('fImage').value = '';
@@ -2109,7 +2111,9 @@
       const openNew = () => {
         document.getElementById('complaintForm').reset(); document.getElementById('editId').value = ''; document.getElementById('editTime').value = '';
         document.getElementById('fSeverity').value = 'Non-Critical';
-        document.getElementById('fOrderDate').value = selectedDate || todayStr(); document.getElementById('fOrderTime').value = '';
+        const defaultComplaintDate = (currentView === 'live' && liveFilterDate) ? liveFilterDate : (selectedDate || todayStr());
+        document.getElementById('fComplaintDate').value = defaultComplaintDate;
+        document.getElementById('fOrderDate').value = defaultComplaintDate; document.getElementById('fOrderTime').value = '';
         document.getElementById('fNotifiedPerson').value = ''; document.getElementById('fImage').value = '';
         updateImagePreviewUi(''); showAllCustomerHistory = false; renderCustomerHistoryInModal(); updateCategoryOptions();
         document.getElementById('complaintModal').classList.remove('hidden');
@@ -2120,15 +2124,16 @@
       document.getElementById('fImage').addEventListener('change', async (e) => { const file = e.target.files?.[0]; if (!file) return; try { updateImagePreviewUi(await compressImageFile(file)); } catch { alert('تعذر قراءة الصورة المختارة.'); } });
       document.getElementById('removeImageBtn').addEventListener('click', () => { document.getElementById('fImage').value = ''; updateImagePreviewUi(''); });
 
-      document.getElementById('modalWhatsAppBtn').addEventListener('click', () => sendWhatsApp({ date: selectedDate || todayStr(), time: document.getElementById('editTime').value || nowTimeStr(), branch: document.getElementById('fBranch').value, orderType: document.getElementById('fOrderType').value, customer: document.getElementById('fCustomer').value.trim() || 'غير محدد', phone: document.getElementById('fPhone').value.trim() || 'غير محدد', category: document.getElementById('fCategory').value, severity: normalizeSeverity(document.getElementById('fSeverity').value), status: document.getElementById('fStatus').value, notes: document.getElementById('fNotes').value.trim() || 'بدون تفاصيل', action: document.getElementById('fAction').value.trim() }));
+      document.getElementById('modalWhatsAppBtn').addEventListener('click', () => sendWhatsApp({ date: document.getElementById('fComplaintDate').value || selectedDate || todayStr(), time: document.getElementById('editTime').value || nowTimeStr(), branch: document.getElementById('fBranch').value, orderType: document.getElementById('fOrderType').value, customer: document.getElementById('fCustomer').value.trim() || 'غير محدد', phone: document.getElementById('fPhone').value.trim() || 'غير محدد', category: document.getElementById('fCategory').value, severity: normalizeSeverity(document.getElementById('fSeverity').value), status: document.getElementById('fStatus').value, notes: document.getElementById('fNotes').value.trim() || 'بدون تفاصيل', action: document.getElementById('fAction').value.trim() }));
 
       document.getElementById('complaintForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         const editId = Number(document.getElementById('editId').value || 0), existingItem = editId ? state.find(x => x.id === editId) : null;
         if (editId && existingItem && !canUserEditComplaint(currentUser, existingItem)) { alert(`انتهت مهلة تعديل هذه الشكوى (${getEditWindowHours()} ساعات من التسجيل).`); return; }
+        const chosenDate = document.getElementById('fComplaintDate').value || selectedDate || todayStr();
         const payload = {
           ...(existingItem || {}),
-          id: editId || Date.now(), date: existingItem?.date || selectedDate || todayStr(), time: editId ? (document.getElementById('editTime').value || nowTimeStr()) : nowTimeStr(),
+          id: editId || Date.now(), date: chosenDate, time: editId ? (document.getElementById('editTime').value || nowTimeStr()) : nowTimeStr(),
           branch: document.getElementById('fBranch').value, orderType: document.getElementById('fOrderType').value, customer: document.getElementById('fCustomer').value.trim(), phone: document.getElementById('fPhone').value.trim(),
           category: document.getElementById('fCategory').value, severity: normalizeSeverity(document.getElementById('fSeverity').value), status: document.getElementById('fStatus').value, orderDate: document.getElementById('fOrderDate').value || '', orderTime: document.getElementById('fOrderTime').value || '',
           action: document.getElementById('fAction').value.trim(), notifiedPerson: document.getElementById('fNotifiedPerson').value.trim(), notes: document.getElementById('fNotes').value.trim(), image: currentModalImage || ''
