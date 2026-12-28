@@ -2431,7 +2431,6 @@
         saveAll(); await syncSettingsToSupabase(); await syncUsersToCloud(users); render(); document.getElementById('settingsModal').classList.add('hidden');
       });
       document.getElementById('syncGithubNowBtn')?.addEventListener('click', pushConfigToGitHub);
-      });
 
       document.getElementById('csvFileInput')?.addEventListener('change', (e) => {
         const file = e.target.files?.[0]; if (!file) return;
