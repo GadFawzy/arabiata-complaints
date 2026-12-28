@@ -981,10 +981,16 @@
       const normalizeUsername = (val) => String(val || '').trim().replace(/^@+/, '').toLowerCase();
       const normalizeBranchName = (val) => String(val || '').replace(/^فرع\s+/u, '').trim();
       const normalizeSeverity = (val) => String(val || '').trim().toLowerCase() === 'critical' ? 'Critical' : 'Non-Critical';
-      const normalizeNpsScore = (val) => {
-        const n = Number(val);
-        if (Number.isNaN(n)) return 10;
+      const parseNpsOrNull = (val) => {
+        if (val === null || val === undefined || val === '') return null;
+        const mapped = String(val).replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632)).trim();
+        const n = Number(mapped);
+        if (Number.isNaN(n)) return null;
         return Math.min(10, Math.max(1, Math.round(n)));
+      };
+      const normalizeNpsScore = (val) => {
+        const parsed = parseNpsOrNull(val);
+        return parsed === null ? 10 : parsed;
       };
       const defaultUsers = [{ id: 1, name: 'المدير العام', email: 'admin', pass: '191990', branchScope: 'all', role: 'admin', views: [...ALL_VIEWS], perms: { create: true, edit: true, delete: true, export: true, settings: true, receive: true } }];
 
@@ -1103,7 +1109,7 @@
       let deletedState = safeParse(DELETED_KEY, []); if (!Array.isArray(deletedState)) deletedState = [];
       deletedState = deletedState.map(x => ({ ...x, severity: normalizeSeverity(x?.severity) }));
       let feedbackState = safeParse(FEEDBACK_KEY, []); if (!Array.isArray(feedbackState)) feedbackState = [];
-      feedbackState = feedbackState.map(x => ({ ...x, npsScore: normalizeNpsScore(x?.npsScore ?? x?.nps_score ?? 10), image: x?.image || '' }));
+      feedbackState = feedbackState.map(x => ({ ...x, npsScore: normalizeNpsScore(x?.npsScore ?? x?.nps_score ?? x?.nps ?? 10), image: x?.image || x?.image_url || '' }));
       let settings = safeParse(SETTINGS_KEY, { waNumbers: {}, fontStyle: 'system', editWindowHours: 5 });
       if (!settings || typeof settings !== 'object') settings = { waNumbers: {}, fontStyle: 'system', editWindowHours: 5 };
       if (!settings.waNumbers) settings.waNumbers = {};
@@ -1202,14 +1208,37 @@
         }
         return payload;
       }
-      function mapDbToFeedback(row) {
+      function mapDbToFeedback(row, fallbackItem = null) {
+        const parsedNps = parseNpsOrNull(row?.nps_score ?? row?.npsScore ?? row?.nps);
+        const dbImg = row?.image || row?.image_url || '';
+        const localImg = fallbackItem?.image || fallbackItem?.image_url || '';
         return {
           id: row.id, date: row.date || todayStr(), time: row.time || '',
           customer: row.customer, phone: row.phone, branch: row.branch,
-          rating: Number(row.rating || 5), npsScore: normalizeNpsScore(row.nps_score ?? row.npsScore ?? 10),
-          comment: row.comment, image: row.image || '', status: row.status || 'جديد',
+          rating: Number(row.rating || 5),
+          npsScore: parsedNps !== null ? parsedNps : (parseNpsOrNull(fallbackItem?.npsScore ?? fallbackItem?.nps_score) ?? 10),
+          comment: row.comment,
+          image: dbImg || localImg || '',
+          status: row.status || 'جديد',
           followupNotes: row.followup_notes || '', followedBy: row.followed_by || '', followupAt: row.followup_at || ''
         };
+      }
+
+      async function uploadFeedbackImageIfNeeded(item) {
+        const img = item?.image || '';
+        if (!img || !img.startsWith('data:image/') || !sbClient) return img;
+        try {
+          const res = await fetch(img);
+          const blob = await res.blob();
+          const ext = (blob.type.split('/')[1] || 'jpg').replace(/[^a-z0-9]/gi, '');
+          const filePath = `feedback/${item.id}_${Date.now()}.${ext}`;
+          const { error } = await sbClient.storage.from('feedback-images').upload(filePath, blob, { upsert: true, contentType: blob.type || 'image/jpeg' });
+          if (error) return img;
+          const { data } = sbClient.storage.from('feedback-images').getPublicUrl(filePath);
+          return data?.publicUrl || img;
+        } catch (e) {
+          return img;
+        }
       }
 
       function mergeById(cloudList, localList) {
@@ -1269,8 +1298,9 @@
           }
           if (!fbRes.error && Array.isArray(fbRes.data)) {
             anyCloudOk = true;
-            const cloudFb = fbRes.data.map(mapDbToFeedback);
-            feedbackState = hasAuthSession ? cloudFb : mergeById(cloudFb, feedbackState);
+            const localById = new Map((Array.isArray(feedbackState) ? feedbackState : []).map(x => [Number(x.id), x]));
+            const cloudFb = fbRes.data.map(r => mapDbToFeedback(r, localById.get(Number(r.id))));
+            feedbackState = mergeById(cloudFb, feedbackState);
             localStorage.setItem(FEEDBACK_KEY, JSON.stringify(feedbackState));
           }
           if (dailyRes && !dailyRes.error && Array.isArray(dailyRes.data)) {
@@ -1297,10 +1327,17 @@
       async function syncFeedbackToCloud(item) {
         if (!sbClient) return { ok: false, error: 'no_client' };
         try {
-          const { error } = await sbClient.from('customer_feedback').upsert(mapFeedbackToDb(item, true), { onConflict: 'id' });
+          const uploadedUrl = await uploadFeedbackImageIfNeeded(item);
+          const itemToSync = uploadedUrl && uploadedUrl !== item.image ? { ...item, image: uploadedUrl } : item;
+          if (itemToSync.image !== item.image) {
+            item.image = itemToSync.image;
+            feedbackState = feedbackState.map(x => x.id === item.id ? { ...x, image: item.image } : x);
+            saveAll();
+          }
+          const { error } = await sbClient.from('customer_feedback').upsert(mapFeedbackToDb(itemToSync, true), { onConflict: 'id' });
           if (!error) return { ok: true };
-          const fallbackRes = await sbClient.from('customer_feedback').upsert(mapFeedbackToDb(item, false), { onConflict: 'id' });
-          if (!fallbackRes.error) return { ok: true, partial: true };
+          const fallbackRes = await sbClient.from('customer_feedback').upsert(mapFeedbackToDb(itemToSync, false), { onConflict: 'id' });
+          if (!fallbackRes.error) return { ok: true, partial: true, missingColumns: true };
           return { ok: false, error: fallbackRes.error.message || error.message };
         } catch (e) {
           return { ok: false, error: e?.message || 'network_error' };
@@ -2116,6 +2153,10 @@
           box.style.background = '#fef3c7';
           box.style.color = '#92400e';
           box.textContent = 'تم حفظ رأيك محلياً، لكن تعذر رفعه للسحابة: ' + syncRes.error;
+        } else if (syncRes && syncRes.missingColumns) {
+          box.style.background = '#fef3c7';
+          box.style.color = '#92400e';
+          box.textContent = 'تم استلام رأيك وحفظ الترشيح والصورة محلياً، لكن جدول Supabase ينقصه عمودا nps_score و image (راجع تعليمات SQL في الرد).';
         } else {
           box.style.background = '#dcfce7';
           box.style.color = '#15803d';
