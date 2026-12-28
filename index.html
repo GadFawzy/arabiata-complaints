@@ -533,7 +533,12 @@
           <div class="date-bar">
             <label><input type="radio" name="dailyMode" id="modeSingle" value="single" checked /> يوم محدد</label>
             <label><input type="radio" name="dailyMode" id="modeRange" value="range" /> فترة محددة</label>
-            <label id="singleDateWrap">التاريخ: <input type="date" id="dailyDate" /></label>
+            <label id="singleDateWrap">التاريخ:
+              <button type="button" class="btn secondary" id="dailyPrevDayBtn" style="padding:4px 9px;font-size:.8rem;" title="اليوم السابق">◀</button>
+              <input type="date" id="dailyDate" />
+              <button type="button" class="btn secondary" id="dailyNextDayBtn" style="padding:4px 9px;font-size:.8rem;" title="اليوم التالي">▶</button>
+              <button type="button" class="btn secondary" id="dailyTodayBtn" style="padding:4px 9px;font-size:.8rem;">اليوم</button>
+            </label>
             <span id="rangeDatesWrap" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
               <label>من: <input type="date" id="dailyFrom" /></label>
               <label>إلى: <input type="date" id="dailyTo" /></label>
@@ -1718,10 +1723,10 @@
           totSales += s; totTc += tc; totAgg += bTotAgg; totHdComp += bHdComp; totDeliveryOnly += bDeliveryOnly; totAllBranchComp += bHdComp + bTaComp; totCNum += cNum; totCVal += cVal;
           AGGREGATORS.forEach(ag => aggTotals[ag] += Number(row[ag] || 0));
           const eb = escapeHtml(b);
-          return `<tr><td style="text-align:right;font-weight:600;">${eb}</td><td><input class="cell-input" type="text" inputmode="decimal" ${disabledAttr} value="${emptyNumVal(s)}" onchange="updateDailySale('${eb}','sales',this.value)"></td><td><input class="cell-input" type="text" inputmode="numeric" ${disabledAttr} value="${emptyNumVal(tc)}" onchange="updateDailySale('${eb}','tc',this.value)"></td><td><strong>${tc ? (s / tc).toFixed(0) : 0}</strong></td><td>${(tc + bTotAgg) ? (((bHdComp + bTaComp) / (tc + bTotAgg)) * 100).toFixed(1) + '%' : '0.0%'}</td><td>${tc ? ((bDeliveryOnly / tc) * 100).toFixed(1) + '%' : '0.0%'}</td><td><strong>${bHdComp}</strong></td><td><input class="cell-input" style="width:68px;" type="text" inputmode="numeric" ${disabledAttr} value="${emptyNumVal(cNum)}" onchange="updateCancel('${eb}','num',this.value)"></td><td><input class="cell-input" style="width:76px;" type="text" inputmode="decimal" ${disabledAttr} value="${emptyNumVal(cVal)}" onchange="updateCancel('${eb}','val',this.value)"></td></tr>`;
+          return `<tr><td style="text-align:right;font-weight:600;">${eb}</td><td><input class="cell-input" data-nav-col="sales-0" type="text" inputmode="decimal" ${disabledAttr} value="${emptyNumVal(s)}" onchange="updateDailySale('${eb}','sales',this.value)" onkeydown="handleDailyEnter(event,this)"></td><td><input class="cell-input" data-nav-col="sales-1" type="text" inputmode="decimal" ${disabledAttr} value="${emptyNumVal(tc)}" onchange="updateDailySale('${eb}','tc',this.value)" onkeydown="handleDailyEnter(event,this)"></td><td><strong>${tc ? (s / tc).toFixed(2) : 0}</strong></td><td>${(tc + bTotAgg) ? (((bHdComp + bTaComp) / (tc + bTotAgg)) * 100).toFixed(1) + '%' : '0.0%'}</td><td>${tc ? ((bDeliveryOnly / tc) * 100).toFixed(1) + '%' : '0.0%'}</td><td><strong>${bHdComp}</strong></td><td><input class="cell-input" data-nav-col="sales-2" style="width:68px;" type="text" inputmode="decimal" ${disabledAttr} value="${emptyNumVal(cNum)}" onchange="updateCancel('${eb}','num',this.value)" onkeydown="handleDailyEnter(event,this)"></td><td><input class="cell-input" data-nav-col="sales-3" style="width:76px;" type="text" inputmode="decimal" ${disabledAttr} value="${emptyNumVal(cVal)}" onchange="updateCancel('${eb}','val',this.value)" onkeydown="handleDailyEnter(event,this)"></td></tr>`;
         }).join('');
-        document.getElementById('salesTcTable').innerHTML = `<thead><tr><th>Stores</th><th>Sales</th><th>TC</th><th>AV Ch</th><th>Comp % / Total</th><th>Comp % / HD</th><th>HD Complaints</th><th>Cancel Number</th><th>Cancel Value</th></tr></thead><tbody>${salesRows}<tr class="total-row"><td>Total</td><td>${totSales.toFixed(2)}</td><td>${totTc}</td><td>${totTc ? (totSales / totTc).toFixed(0) : 0}</td><td>${(totTc + totAgg) ? ((totAllBranchComp / (totTc + totAgg)) * 100).toFixed(1) + '%' : '0.0%'}</td><td>${totTc ? ((totDeliveryOnly / totTc) * 100).toFixed(1) + '%' : '0.0%'}</td><td>${totHdComp}</td><td>${totCNum}</td><td>${totCVal.toFixed(2)}</td></tr></tbody>`;
-        const aggRows = BRANCHES.map(b => { const row = activeRecord.sales[b], bTotAgg = AGGREGATORS.reduce((acc, ag) => acc + Number(row[ag] || 0), 0), eb = escapeHtml(b); return `<tr><td style="text-align:right;font-weight:600;">${eb}</td>${AGGREGATORS.map(ag => `<td><input class="cell-input" style="width:62px;" type="text" inputmode="numeric" ${disabledAttr} value="${emptyNumVal(row[ag])}" onchange="updateDailySale('${eb}','${escapeHtml(ag)}',this.value)"></td>`).join('')}<td><strong>${bTotAgg}</strong></td></tr>`; }).join('');
+        document.getElementById('salesTcTable').innerHTML = `<thead><tr><th>Stores</th><th>Sales</th><th>TC</th><th>AV Ch</th><th>Comp % / Total</th><th>Comp % / HD</th><th>HD Complaints</th><th>Cancel Number</th><th>Cancel Value</th></tr></thead><tbody>${salesRows}<tr class="total-row"><td>Total</td><td>${totSales.toFixed(2)}</td><td>${totTc}</td><td>${totTc ? (totSales / totTc).toFixed(2) : 0}</td><td>${(totTc + totAgg) ? ((totAllBranchComp / (totTc + totAgg)) * 100).toFixed(1) + '%' : '0.0%'}</td><td>${totTc ? ((totDeliveryOnly / totTc) * 100).toFixed(1) + '%' : '0.0%'}</td><td>${totHdComp}</td><td>${totCNum}</td><td>${totCVal.toFixed(2)}</td></tr></tbody>`;
+        const aggRows = BRANCHES.map(b => { const row = activeRecord.sales[b], bTotAgg = AGGREGATORS.reduce((acc, ag) => acc + Number(row[ag] || 0), 0), eb = escapeHtml(b); return `<tr><td style="text-align:right;font-weight:600;">${eb}</td>${AGGREGATORS.map(ag => `<td><input class="cell-input" data-nav-col="agg-${escapeHtml(ag)}" style="width:62px;" type="text" inputmode="decimal" ${disabledAttr} value="${emptyNumVal(row[ag])}" onchange="updateDailySale('${eb}','${escapeHtml(ag)}',this.value)" onkeydown="handleDailyEnter(event,this)"></td>`).join('')}<td><strong>${bTotAgg}</strong></td></tr>`; }).join('');
         document.getElementById('aggregatorsTable').innerHTML = `<thead><tr><th>Stores</th>${AGGREGATORS.map(a => `<th>${escapeHtml(a)}</th>`).join('')}<th>TOT</th></tr></thead><tbody>${aggRows}<tr class="total-row"><td>Total</td>${AGGREGATORS.map(a => `<td>${aggTotals[a]}</td>`).join('')}<td>${totAgg}</td></tr></tbody>`;
         const hdCatTotals = Object.fromEntries(HD_CATS.map(c => [c, 0])); let hdGrand = 0;
         const hdRows = BRANCHES.map(b => { let rowSum = 0; const cells = HD_CATS.map(c => { const v = hdCounts[b][c]; rowSum += v; hdCatTotals[c] += v; return `<td>${v || ''}</td>`; }).join(''); hdGrand += rowSum; return `<tr><td style="text-align:right;font-weight:600;">${escapeHtml(b)}</td>${cells}<td><strong>${rowSum}</strong></td></tr>`; }).join('');
@@ -1730,14 +1735,44 @@
         const taRows = BRANCHES.map(b => { let rowSum = 0; const cells = TA_CATS.map(c => { const v = taCounts[b][c]; rowSum += v; taCatTotals[c] += v; return `<td>${v || ''}</td>`; }).join(''); taGrand += rowSum; return `<tr><td style="text-align:right;font-weight:600;">${escapeHtml(b)}</td>${cells}<td><strong>${rowSum}</strong></td></tr>`; }).join('');
         document.getElementById('taComplaintsTable').innerHTML = `<thead><tr><th>Stores</th>${TA_CATS.map(c => `<th>${escapeHtml(c)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${taRows}<tr class="total-row"><td>Total</td>${TA_CATS.map(c => `<td>${taCatTotals[c]}</td>`).join('')}<td>${taGrand}</td></tr></tbody>`;
         const ans = Number(activeRecord.cc.answered || 0), lost = Number(activeRecord.cc.lost || 0), totCalls = ans + lost, gosNum = Number(String(activeRecord.cc.gos ?? '0').replace(/%/g, ''));
-        document.getElementById('ccPerfTable').innerHTML = `<tbody><tr><th>Answered Calls</th><td><input class="cell-input" type="text" inputmode="numeric" ${disabledAttr} value="${emptyNumVal(ans)}" onchange="updateCc('answered',this.value)"></td></tr><tr><th>Lost Calls</th><td><input class="cell-input" type="text" inputmode="numeric" ${disabledAttr} value="${emptyNumVal(lost)}" onchange="updateCc('lost',this.value)"></td></tr><tr><th>Total Calls</th><td><strong>${totCalls}</strong></td></tr><tr><th>Efficiency</th><td><strong>${totCalls ? ((ans / totCalls) * 100).toFixed(1) + '%' : '0%'}</strong></td></tr><tr><th>AHT</th><td><input class="cell-input" ${disabledAttr} value="${escapeHtml(activeRecord.cc.aht || '')}" onchange="updateCc('aht',this.value)"></td></tr><tr><th>Grade of Service</th><td><span class="pct-box"><input class="cell-input" style="width:62px;" type="text" inputmode="decimal" ${disabledAttr} value="${escapeHtml(gosNum ? String(gosNum) : '')}" onchange="updateCc('gos',this.value)"><span>%</span></span></td></tr></tbody>`;
+        document.getElementById('ccPerfTable').innerHTML = `<tbody><tr><th>Answered Calls</th><td><input class="cell-input" type="text" inputmode="numeric" ${disabledAttr} value="${emptyNumVal(ans)}" data-nav-col="cc-0" onchange="updateCc('answered',this.value)" onkeydown="handleDailyEnter(event,this)"></td></tr><tr><th>Lost Calls</th><td><input class="cell-input" data-nav-col="cc-0" type="text" inputmode="decimal" ${disabledAttr} value="${emptyNumVal(lost)}" onchange="updateCc('lost',this.value)" onkeydown="handleDailyEnter(event,this)"></td></tr><tr><th>Total Calls</th><td><strong>${totCalls}</strong></td></tr><tr><th>Efficiency</th><td><strong>${totCalls ? ((ans / totCalls) * 100).toFixed(1) + '%' : '0%'}</strong></td></tr><tr><th>AHT</th><td><input class="cell-input" data-nav-col="cc-0" ${disabledAttr} value="${escapeHtml(activeRecord.cc.aht || '')}" onchange="updateCc('aht',this.value)" onkeydown="handleDailyEnter(event,this)"></td></tr><tr><th>Grade of Service</th><td><span class="pct-box"><input class="cell-input" data-nav-col="cc-0" style="width:62px;" type="text" inputmode="decimal" ${disabledAttr} value="${escapeHtml(gosNum ? String(gosNum) : '')}" onchange="updateCc('gos',this.value)" onkeydown="handleDailyEnter(event,this)"><span>%</span></span></td></tr></tbody>`;
         const agents = activeRecord.agents || []; let totAtt = 0, totWr = 0, totMs = 0, totAd = 0;
-        const agRows = agents.map((ag, i) => { totAtt += Number(ag.attitude || 0); totWr += Number(ag.wrong || 0); totMs += Number(ag.missing || 0); totAd += Number(ag.address || 0); return `<tr><td><input class="cell-input" style="width:130px;" ${disabledAttr} value="${escapeHtml(ag.name || '')}" placeholder="اسم الموظف ${i + 1}" onchange="updateAgent(${i},'name',this.value)"></td><td><input class="cell-input" style="width:52px;" type="text" inputmode="numeric" ${disabledAttr} value="${emptyNumVal(ag.attitude)}" onchange="updateAgent(${i},'attitude',this.value)"></td><td><input class="cell-input" style="width:52px;" type="text" inputmode="numeric" ${disabledAttr} value="${emptyNumVal(ag.wrong)}" onchange="updateAgent(${i},'wrong',this.value)"></td><td><input class="cell-input" style="width:52px;" type="text" inputmode="numeric" ${disabledAttr} value="${emptyNumVal(ag.missing)}" onchange="updateAgent(${i},'missing',this.value)"></td><td><input class="cell-input" style="width:52px;" type="text" inputmode="numeric" ${disabledAttr} value="${emptyNumVal(ag.address)}" onchange="updateAgent(${i},'address',this.value)"></td></tr>`; }).join('');
+        const agRows = agents.map((ag, i) => { totAtt += Number(ag.attitude || 0); totWr += Number(ag.wrong || 0); totMs += Number(ag.missing || 0); totAd += Number(ag.address || 0); return `<tr><td><input class="cell-input" data-nav-col="ag-name" style="width:130px;" ${disabledAttr} value="${escapeHtml(ag.name || '')}" placeholder="اسم الموظف ${i + 1}" onchange="updateAgent(${i},'name',this.value)" onkeydown="handleDailyEnter(event,this)"></td><td><input class="cell-input" data-nav-col="ag-att" style="width:52px;" type="text" inputmode="decimal" ${disabledAttr} value="${emptyNumVal(ag.attitude)}" onchange="updateAgent(${i},'attitude',this.value)" onkeydown="handleDailyEnter(event,this)"></td><td><input class="cell-input" data-nav-col="ag-wrg" style="width:52px;" type="text" inputmode="decimal" ${disabledAttr} value="${emptyNumVal(ag.wrong)}" onchange="updateAgent(${i},'wrong',this.value)" onkeydown="handleDailyEnter(event,this)"></td><td><input class="cell-input" data-nav-col="ag-msg" style="width:52px;" type="text" inputmode="decimal" ${disabledAttr} value="${emptyNumVal(ag.missing)}" onchange="updateAgent(${i},'missing',this.value)" onkeydown="handleDailyEnter(event,this)"></td><td><input class="cell-input" data-nav-col="ag-adr" style="width:52px;" type="text" inputmode="decimal" ${disabledAttr} value="${emptyNumVal(ag.address)}" onchange="updateAgent(${i},'address',this.value)" onkeydown="handleDailyEnter(event,this)"></td></tr>`; }).join('');
         document.getElementById('agentTable').innerHTML = `<thead><tr><th>Agent</th><th>Attitude</th><th>Wrong</th><th>Missing</th><th>Address</th></tr></thead><tbody>${agRows}<tr class="total-row"><td>Total</td><td>${totAtt}</td><td>${totWr}</td><td>${totMs}</td><td>${totAd}</td></tr></tbody>`;
       }
 
-      window.updateDailySale = (branch, key, val) => { if (dailyMode === 'range') return; ensureDay(selectedDate).sales[branch][key] = Number(String(val || '0').replace(/,/g, '')) || 0; saveAll(); syncDailyToCloud(selectedDate); render(); };
-      window.updateCancel = (branch, key, val) => { if (dailyMode === 'range') return; ensureDay(selectedDate).cancel[branch][key] = Number(String(val || '0').replace(/,/g, '')) || 0; saveAll(); syncDailyToCloud(selectedDate); render(); };
+      function parseDecimalInput(val) {
+        let s = String(val ?? '0').trim()
+          .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632))
+          .replace(/[٫،]/g, '.')
+          .replace(/,/g, '');
+        const num = parseFloat(s);
+        return Number.isNaN(num) ? 0 : num;
+      }
+
+      let pendingDailyFocus = null;
+      window.handleDailyEnter = (e, el) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const colKey = el.getAttribute('data-nav-col');
+        const colInputs = Array.from(document.querySelectorAll(`input[data-nav-col="${colKey}"]:not(:disabled)`));
+        const idx = colInputs.indexOf(el);
+        if (idx !== -1 && idx < colInputs.length - 1) {
+          pendingDailyFocus = { colKey, nextIdx: idx + 1 };
+        } else {
+          pendingDailyFocus = null;
+        }
+        el.dispatchEvent(new Event('change'));
+        if (pendingDailyFocus) {
+          const refreshed = Array.from(document.querySelectorAll(`input[data-nav-col="${pendingDailyFocus.colKey}"]:not(:disabled)`));
+          const target = refreshed[pendingDailyFocus.nextIdx];
+          if (target) { target.focus(); target.select?.(); }
+          pendingDailyFocus = null;
+        }
+      };
+
+      window.updateDailySale = (branch, key, val) => { if (dailyMode === 'range') return; ensureDay(selectedDate).sales[branch][key] = parseDecimalInput(val); saveAll(); syncDailyToCloud(selectedDate); render(); };
+      window.updateCancel = (branch, key, val) => { if (dailyMode === 'range') return; ensureDay(selectedDate).cancel[branch][key] = parseDecimalInput(val); saveAll(); syncDailyToCloud(selectedDate); render(); };
       window.updateCc = (key, val) => { if (dailyMode === 'range') return; const rec = ensureDay(selectedDate); if (key === 'answered' || key === 'lost') rec.cc[key] = Number(String(val || '0').replace(/,/g, '')) || 0; else if (key === 'gos') rec.cc.gos = String(val ?? '0').replace(/%/g, '').trim() || '0'; else rec.cc[key] = val; saveAll(); syncDailyToCloud(selectedDate); render(); };
       window.updateAgent = (i, key, val) => { if (dailyMode === 'range') return; ensureDay(selectedDate).agents[i][key] = key === 'name' ? val : (Number(String(val || '0').replace(/,/g, '')) || 0); saveAll(); syncDailyToCloud(selectedDate); render(); };
 
@@ -2053,6 +2088,20 @@
 
       const syncDailyModeUi = () => { const isRange = document.getElementById('modeRange').checked; dailyMode = isRange ? 'range' : 'single'; document.getElementById('singleDateWrap').classList.toggle('hidden', isRange); document.getElementById('rangeDatesWrap').classList.toggle('hidden', !isRange); renderDailyTables(); renderAdvancedReportsAndExec(); renderComplainsKpiView(); };
       document.getElementById('modeSingle').addEventListener('change', syncDailyModeUi); document.getElementById('modeRange').addEventListener('change', syncDailyModeUi);
+      function shiftDailyDate(deltaDays) {
+        const base = selectedDate ? new Date(selectedDate + 'T12:00:00') : new Date();
+        base.setDate(base.getDate() + deltaDays);
+        selectedDate = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}-${String(base.getDate()).padStart(2, '0')}`;
+        document.getElementById('dailyDate').value = selectedDate;
+        ensureDay(selectedDate); renderDailyTables(); renderAdvancedReportsAndExec(); renderComplainsKpiView();
+      }
+      document.getElementById('dailyPrevDayBtn').addEventListener('click', () => shiftDailyDate(-1));
+      document.getElementById('dailyNextDayBtn').addEventListener('click', () => shiftDailyDate(1));
+      document.getElementById('dailyTodayBtn').addEventListener('click', () => {
+        selectedDate = todayStr();
+        document.getElementById('dailyDate').value = selectedDate;
+        ensureDay(selectedDate); renderDailyTables(); renderAdvancedReportsAndExec(); renderComplainsKpiView();
+      });
       document.getElementById('dailyDate').addEventListener('change', (e) => { selectedDate = e.target.value || todayStr(); ensureDay(selectedDate); renderDailyTables(); renderAdvancedReportsAndExec(); renderComplainsKpiView(); });
       document.getElementById('dailyFrom').addEventListener('change', (e) => { rangeFrom = e.target.value || todayStr(); renderDailyTables(); renderAdvancedReportsAndExec(); renderComplainsKpiView(); });
       document.getElementById('dailyTo').addEventListener('change', (e) => { rangeTo = e.target.value || todayStr(); renderDailyTables(); renderAdvancedReportsAndExec(); renderComplainsKpiView(); });
